@@ -4,6 +4,12 @@
 
 Zero-shot text-to-speech in Chinese and English using the Hanzi Lean TTS model. The inference package runs on CPU with ONNX Runtime and can stream 24 kHz mono PCM. It takes a voice reference, its transcript, and the text to synthesize.
 
+| Interface | What it does |
+| --- | --- |
+| [Command line](#quickstart) | Synthesize a WAV or pipe raw PCM |
+| [Local browser demo](#local-browser-demo) | Upload a reference, enter text, then play or download the result |
+| [Python API](#streaming-and-the-python-api) | Consume PCM blocks as they are generated |
+
 ## Quickstart
 
 Use Python 3.10 or newer. The runtime performs CPU inference with NumPy and ONNX Runtime.
@@ -32,6 +38,17 @@ lean-tts infer --model ./models/hanzi-base8 \
 
 Use a clean recording and its exact transcript. Pass the bare target text. Chinese uses direct Hanzi tokens and the checkpoint vocabulary. The frontend maps Chinese clause commas to ASCII commas and retains full-width commas between digits, matching training. The combined reference and target sequence is capped at 640 tokens. The reference and generated audio together can occupy up to 768 latent frames (30.72 seconds). Omitting `--seconds` enables a duration estimate from the reference transcript.
 
+## Local browser demo
+
+Install the demo extra and launch it with a local model bundle.
+
+```bash
+python -m pip install '.[demo]'
+lean-tts-demo --model ./models/hanzi-dmd4 --threads 4
+```
+
+Open `http://127.0.0.1:7860`, upload or record a reference, enter its transcript and type the target text. The page plays the completed WAV. Use the PCM interface below to handle blocks as they arrive.
+
 ## Streaming and the Python API
 
 `--output -` emits headerless signed 16-bit little-endian PCM to stdout as each block is decoded. The first full block covers 8 frames (320 ms) and later full blocks cover 32 frames (1.28 s). The final block is cropped to the requested duration. The generator reuses attention K/V and convolution caches. RedAE encodes the reference once and decodes only each new latent block.
@@ -45,6 +62,8 @@ for pcm in model.stream("reference.wav", "This is the reference transcript.",
     # Send the 24 kHz mono float32 samples to your playback or transport layer.
     print(pcm.shape)
 ```
+
+The [runnable Python example](examples/stream_to_wav.py) logs when each block arrives and writes the blocks directly to a WAV.
 
 Reuse the same `LeanTTS` instance for serial requests to keep ONNX sessions loaded. The CLI reports per-request TTFA and RTF to stderr. TTFA starts before reference loading and ends when the first decoded PCM block is available. Session construction is outside that interval. The seed controls the NumPy noise generator. For matched PyTorch/ONNX comparisons, pass the same initial float32 latent noise through `stream(..., noise=...)`. References already at 24 kHz also avoid resampling differences.
 

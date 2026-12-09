@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lean-tts-onnx"
-version = "0.1.0"
+version = "0.2.0"
 description = "CPU ONNX Runtime inference for the Lean TTS Hanzi models"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -16,5 +16,9 @@ dependencies = [
     "soundfile>=0.12,<1",
 ]
 
+[project.optional-dependencies]
+demo = ["gradio>=6.17.3,<7"]
+
 [project.scripts]
 lean-tts = "lean_tts_onnx.cli:main"
+lean-tts-demo = "lean_tts_onnx.demo:main"

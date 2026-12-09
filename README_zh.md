@@ -25,10 +25,21 @@ lean-tts infer --model ./models/hanzi-base8 \
 
 目标文本直接填原文。中文按训练词表直接编码汉字，分句逗号归一化为半角，数字之间的全角逗号保留。参考转写加目标文本最多取 640 个 token，参考和生成音频共用 768 个 latent 帧的上下文。可用 `--seconds` 指定目标时长，省略时根据参考估计。
 
+## 浏览器 Demo
+
+```bash
+python -m pip install '.[demo]'
+lean-tts-demo --model ./models/hanzi-dmd4 --threads 4
+```
+
+打开 `http://127.0.0.1:7860`，上传或录制参考音频并填写参考转写和目标文本。页面播放完成后的 WAV。需要逐块处理 PCM 时，可以接下面的 Python 接口。
+
 ## 流式接口
 
 将 `--output` 设为 `-`，CLI 会按块向 stdout 写入 24 kHz、单声道、s16le 裸 PCM。Python 接口 `LeanTTS.stream()` 返回逐块的 float32 PCM，可直接接入播放或服务端流式传输。
 
 首个完整块为 8 帧（320 ms），后续完整块为 32 帧（1.28 s）。生成器复用 K/V 和卷积缓存。参考音频只做一次 RedAE 编码，每轮 RedAE 只解码当前新增的 latent。日志中的 TTFA 从读参考音频前开始计时，到第一段 PCM 可用为止，模型加载在计时前完成。
+
+[Python 示例](examples/stream_to_wav.py)可直接运行，演示如何把 PCM 逐块写入 WAV 并记录每块的到达时间。
 
 导出方法见[英文使用说明](README.md#export)，模型包文件说明见[模型包布局](docs/model-bundle.md)。
