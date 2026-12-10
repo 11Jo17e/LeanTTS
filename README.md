@@ -9,6 +9,8 @@ Zero-shot text-to-speech in Chinese and English using the Hanzi Lean TTS model. 
 | [Command line](#quickstart) | Synthesize a WAV or pipe raw PCM |
 | [Local browser demo](#local-browser-demo) | Upload a reference, enter text, then play or download the result |
 | [Python API](#streaming-and-the-python-api) | Consume PCM blocks as they are generated |
+| [PyTorch](#pytorch-inference) | Run the text encoder and generator from a checkpoint |
+| [Training](docs/training.md) | Prepare data, train the base model and distill a four-step student |
 
 ## Quickstart
 
@@ -67,15 +69,35 @@ The [runnable Python example](examples/stream_to_wav.py) logs when each block ar
 
 Reuse the same `LeanTTS` instance for serial requests to keep ONNX sessions loaded. The CLI reports per-request TTFA and RTF to stderr. TTFA starts before reference loading and ends when the first decoded PCM block is available. Session construction is outside that interval. The seed controls the NumPy noise generator. For matched PyTorch/ONNX comparisons, pass the same initial float32 latent noise through `stream(..., noise=...)`. References already at 24 kHz also avoid resampling differences.
 
-## Export
+## PyTorch inference
 
-The local inference package can be installed independently. Exporting from training checkpoints requires the Hanzi training source tree, its PyTorch environment, `onnx`, `onnxruntime`, and the matching RedAE encoder and decoder graphs. The codec graphs must use the original latent normalization statistics. The exporter checks the checkpoint's vocabulary hash, verifies exported graph outputs against PyTorch and packages the graphs with a checksum inventory.
+`lean-tts-torch` loads the Hanzi text encoder and generator from a trusted PyTorch checkpoint and uses the matching ONNX RedAE codec for audio I/O.
 
 ```bash
-bash tools/export_models.sh /path/to/training-source /path/to/step_800000.pt \
-  /path/to/matching-redae-graphs ./models/hanzi-base8 base8
-bash tools/export_models.sh /path/to/training-source /path/to/dmd_002000.pt \
-  /path/to/matching-redae-graphs ./models/hanzi-dmd4 dmd4
+python -m pip install '.[training]'
+lean-tts-torch --checkpoint ./checkpoints/step_800000.pt \
+  --codec-dir ./models/hanzi-base8 --reference-audio ./reference.wav \
+  --reference-text "This is the reference transcript." \
+  --text "Please leave the package by the front door." --output generated.wav
 ```
 
-Create the output parent directory first. Model weights are supplied separately from the Python package. See [the bundle layout](docs/model-bundle.md) for details.
+The PyTorch generator defaults to eight guided steps for a base checkpoint and four steps for a distillation checkpoint. Use `--device cuda` to place the PyTorch model on a GPU.
+
+## Training
+
+The [training guide](docs/training.md) covers the [audio and latent data formats](docs/data.md), the Hanzi base recipe and the three-stage DMD pipeline. Example configurations are provided for the [base model](configs/hanzi384.yaml) and [DMD](configs/dmd.yaml).
+
+## Export
+
+The exporter uses the PyTorch model implementation in this repository and matching RedAE encoder and decoder graphs. It verifies the checkpoint's vocabulary and compares the exported generator graphs against PyTorch.
+
+```bash
+python -m pip install '.[training,export]'
+mkdir -p models
+bash tools/export_models.sh ./checkpoints/step_800000.pt \
+  ./models/hanzi-base8 ./models/new-base8 base8
+bash tools/export_models.sh ./checkpoints/dmd_002000.pt \
+  ./models/hanzi-dmd4 ./models/new-dmd4 dmd4
+```
+
+Model weights and the matching codec are separate from the Python package. See [model bundle layout](docs/model-bundle.md).

@@ -6,14 +6,12 @@ import numpy as np
 import onnxruntime as ort
 import torch
 
+from lean_tts_onnx.torch_model.cached_flow import CachedChunkFlow
+from lean_tts_onnx.torch_model.checkpoint import FlowCheckpoint
+from lean_tts_onnx.torch_model.dfot_audio import PreprocessedConditions
+from lean_tts_onnx.torch_model.transformer_layers import build_dense_chunk_mask
+
 HERE = Path(sys.argv[2]).resolve()
-ROOT = Path(os.environ["LEAN_TTS_SOURCE_ROOT"]).resolve()
-EXP = ROOT / "redae_repro/SIM-EXP/tiny_hanzi_w384_f5text_rawtext"
-sys.path[:0] = [str(EXP), str(ROOT)]
-from inference_session import InferenceSession
-from redae_tta.kv_cache_test.cached_sampler import CachedChunkFlow
-from VoxAudio.models.dfot_audio import PreprocessedConditions
-from VoxAudio.models.transformer_layers import build_dense_chunk_mask
 from unittest.mock import patch
 
 class Graph(torch.nn.Module):
@@ -79,7 +77,7 @@ def main():
     torch.set_num_threads(4)
     checkpoint = Path(sys.argv[1]).resolve()
     branches = int(sys.argv[3])
-    model = InferenceSession(checkpoint, EXP / "config.yaml", device="cpu", with_reference=False)
+    model = FlowCheckpoint(checkpoint)
     g = model.model
     tokens = torch.arange(20, dtype=torch.long)[None] + 3
     lengths_text = torch.tensor([tokens.shape[1]])

@@ -5,7 +5,7 @@ from unittest.mock import patch
 import numpy as np
 import torch
 
-from export import EXP, InferenceSession, build_cache, export, flow, refresh
+from export import FlowCheckpoint, build_cache, export, flow, refresh
 from export_append import args_for
 
 
@@ -30,8 +30,7 @@ def main():
     torch.set_num_threads(4)
     torch.manual_seed(193)
     branches, steps = (int(x) for x in sys.argv[3:5])
-    session = InferenceSession(Path(sys.argv[1]).resolve(), EXP / "config.yaml",
-                               device="cpu", with_reference=False)
+    session = FlowCheckpoint(Path(sys.argv[1]).resolve())
     model = session.model
     if not model.use_duration_cond:
         raise ValueError("Expected a duration-conditioned checkpoint")
@@ -63,7 +62,7 @@ def main():
     global_c, time_c, duration_c = (
         torch.from_numpy(x) for x in run_embeddings(text_c, duration, step_times)
     )
-    from sample_firstchunk import chunk_ids_first
+    from lean_tts_onnx.torch_model.sampling import chunk_ids_first
     for ref, extra, width in ((31, 0, 8), (31, 8, 32), (3, 0, 5)):
         prefix = torch.randn(branches, ref + extra, model.latent_dim)
         if branches == 3:

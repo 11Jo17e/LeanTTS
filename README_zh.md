@@ -42,4 +42,18 @@ lean-tts-demo --model ./models/hanzi-dmd4 --threads 4
 
 [Python 示例](examples/stream_to_wav.py)可直接运行，演示如何把 PCM 逐块写入 WAV 并记录每块的到达时间。
 
-导出方法见[英文使用说明](README.md#export)，模型包文件说明见[模型包布局](docs/model-bundle.md)。
+## PyTorch 和训练
+
+```bash
+python -m pip install '.[training]'
+lean-tts-torch --checkpoint ./checkpoints/step_800000.pt \
+  --codec-dir ./models/hanzi-base8 --reference-audio ./reference.wav \
+  --reference-text "这是参考音频的转写。" \
+  --text "今天下午，我们在办公室见面。" --output generated.wav
+```
+
+文本编码器和生成器由 PyTorch 执行，音频编解码使用匹配的 RedAE ONNX 图。基础模型默认 8 步，蒸馏 checkpoint 默认 4 步，可用 `--device cuda` 将 PyTorch 模型放到 GPU。
+
+- [数据准备](docs/data.md)说明音频清单、RedAE latent 分片、索引和归一化文件。
+- [训练和蒸馏](docs/training.md)给出基础训练、恢复、两段 warm-start、DMD 和续训命令。
+- [ONNX 导出](README.md#export)和[模型包布局](docs/model-bundle.md)说明如何发布推理权重。

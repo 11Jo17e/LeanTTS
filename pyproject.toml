@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lean-tts-onnx"
-version = "0.2.0"
-description = "CPU ONNX Runtime inference for the Lean TTS Hanzi models"
+version = "0.3.0"
+description = "Lean TTS Hanzi inference, training and distillation"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
@@ -18,7 +18,19 @@ dependencies = [
 
 [project.optional-dependencies]
 demo = ["gradio>=6.17.3,<7"]
+training = ["torch>=2.7,<3", "einops>=0.8,<1", "PyYAML>=6,<7"]
+export = ["onnx>=1.16,<2"]
 
 [project.scripts]
 lean-tts = "lean_tts_onnx.cli:main"
 lean-tts-demo = "lean_tts_onnx.demo:main"
+lean-tts-torch = "lean_tts_onnx.torch_model.inference:main"
+lean-tts-encode-data = "lean_tts_onnx.training.encode_data:main"
+lean-tts-prepare-data = "lean_tts_onnx.training.prepare_data:main"
+lean-tts-dmd = "lean_tts_onnx.training.pipeline:main"
+
+[tool.setuptools.package-data]
+"lean_tts_onnx.torch_model" = ["vocab.txt"]
+
+[tool.setuptools.data-files]
+"share/lean-tts/configs" = ["configs/*.yaml", "configs/*.json"]

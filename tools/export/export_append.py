@@ -6,7 +6,7 @@ from unittest.mock import patch
 import numpy as np
 import torch
 
-from export import EXP, InferenceSession, build_cache, build_dense_chunk_mask, export, refresh
+from export import FlowCheckpoint, build_cache, build_dense_chunk_mask, export, refresh
 
 
 def append(model, current, ids, text_c, duration, joint_mask, latent_mask, *state):
@@ -61,8 +61,7 @@ def main():
     torch.set_num_threads(4)
     torch.manual_seed(193)
     branches = int(sys.argv[3])
-    session = InferenceSession(Path(sys.argv[1]).resolve(), EXP / "config.yaml",
-                               device="cpu", with_reference=False)
+    session = FlowCheckpoint(Path(sys.argv[1]).resolve())
     model = session.model
     text = torch.randn(branches, 32, session.config["model"]["text_encoder_dim_for_gen"])
     lengths = torch.tensor([25, 1, 25] if branches == 3 else [25])
@@ -88,7 +87,7 @@ def main():
         **{name: {2: "chunk"} for name in updates[:latent_count]},
         **{name: {1: name + "_history"} for name in updates[latent_count:]},
     }
-    from sample_firstchunk import chunk_ids_first
+    from lean_tts_onnx.torch_model.sampling import chunk_ids_first
     for reference_width, widths in ((31, (8, 32, 7)), (3, (8, 2))):
         prefix = torch.randn(branches, reference_width, model.latent_dim)
         if branches == 3:

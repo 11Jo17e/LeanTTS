@@ -36,9 +36,6 @@ def main():
 
 
 def infer(args):
-    import numpy as np
-    import soundfile as sf
-
     from .runtime import LeanTTS
 
     output = None if args.output == "-" else Path(args.output)
@@ -48,6 +45,16 @@ def infer(args):
     chunks = model.stream(
         args.reference_audio, args.reference_text, args.text, seconds=args.seconds, seed=args.seed,
     )
+    write_stream(chunks, args.output, model.sample_rate, model.config["preset"])
+
+
+def write_stream(chunks, destination, sample_rate, preset):
+    import numpy as np
+    import soundfile as sf
+
+    output = None if destination == "-" else Path(destination)
+    if output is not None and output.exists():
+        raise FileExistsError(f"Output already exists: {output}")
     start = perf_counter()
     first = None
     samples = 0
@@ -73,15 +80,15 @@ def infer(args):
         write_chunks(write_pcm)
     else:
         with NamedTemporaryFile(dir=output.parent, prefix=".lean-tts-", suffix=".wav") as temp:
-            with sf.SoundFile(temp, mode="w", samplerate=model.sample_rate, channels=1,
+            with sf.SoundFile(temp, mode="w", samplerate=sample_rate, channels=1,
                               subtype="PCM_16", format="WAV") as wav:
                 write_chunks(wav.write)
             os.link(temp.name, output)
 
-    audio_seconds = samples / model.sample_rate
+    audio_seconds = samples / sample_rate
     elapsed = perf_counter() - start
     print(json.dumps({
-        "preset": model.config["preset"], "audio_seconds": audio_seconds, "chunks": count,
+        "preset": preset, "audio_seconds": audio_seconds, "chunks": count,
         "ttfa_seconds": first - start, "rtf": elapsed / audio_seconds,
     }), file=sys.stderr)
 

@@ -1,0 +1,18 @@
+# Hanzi 800k teacher to a four-step student.
+trajectory:
+  steps: 1000
+  batch_size: 16
+  rollout_init_step: 500
+rollout:
+  steps: 1000
+  batch_size: 16
+dmd:
+  steps: 500
+  fake_updates: 5
+  student_lr: 5.0e-6
+  fake_lr: 1.0e-5
+  backprop_steps: 2
+  batch_size: 32
+  microbatch: 32
+  attention_budget: 8388608
+workers: 2

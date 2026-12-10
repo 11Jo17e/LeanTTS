@@ -9,3 +9,6 @@ models/
 *.onnx.data
 *.pt
 *.wav
+/runs/
+/data/
+/checkpoints/
