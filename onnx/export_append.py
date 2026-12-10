@@ -87,7 +87,7 @@ def main():
         **{name: {2: "chunk"} for name in updates[:latent_count]},
         **{name: {1: name + "_history"} for name in updates[latent_count:]},
     }
-    from lean_tts_onnx.torch_model.sampling import chunk_ids_first
+    from lean_tts_onnx.torch_model.streaming import chunk_ids_first
     for reference_width, widths in ((31, (8, 32, 7)), (3, (8, 2))):
         prefix = torch.randn(branches, reference_width, model.latent_dim)
         if branches == 3:

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import torch
 
-from ..torch_model.build import create_model
+from ..torch_model.dfot_audio import create_model
 from .distill_data import (
     add_common_arguments, batch_context, teacher_and_encoder, teacher_step, training_batches,
 )

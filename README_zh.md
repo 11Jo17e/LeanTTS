@@ -4,14 +4,22 @@
 
 以纯汉字版模型为基础的独立推理仓库。输入参考音频、参考转写和目标文本，即可在 CPU 上用 ONNX Runtime 合成中英文语音，输出 24 kHz 单声道音频。
 
+## 仓库结构
+
+- 根目录的 `infer_onnx.py`、`infer_torch.py` 和 `app.py` 分别运行 ONNX、PyTorch 和网页 Demo。
+- `prepare_data.py`、`train.py` 和 `distill.py` 分别用来准备数据、训练基座和跑 DMD。
+- `lean_tts_onnx/` 是可导入的实现，`onnx/` 放导出图的实现，`configs/` 和 `examples/` 放配置和示例。
+
+安装后也可以使用 `lean-tts`、`lean-tts-demo`、`lean-tts-torch`、`lean-tts-encode-data`、`lean-tts-prepare-data` 和 `lean-tts-dmd` 命令。
+
 ## 安装和推理
 
 需要 Python 3.10 或更新版本。代码和模型包单独存放。将完整模型包放在本地目录。每套 FP32 模型包约 2.7 GiB。
 
 ```bash
 python -m pip install .
-lean-tts verify --model ./models/hanzi-base8
-lean-tts infer --model ./models/hanzi-base8 \
+python infer_onnx.py verify --model ./models/hanzi-base8
+python infer_onnx.py --model ./models/hanzi-base8 \
   --reference-audio ./reference.wav \
   --reference-text "请核对参考音频的转写。" \
   --text "今天下午，我们在办公室见面。" \
@@ -29,7 +37,7 @@ lean-tts infer --model ./models/hanzi-base8 \
 
 ```bash
 python -m pip install '.[demo]'
-lean-tts-demo --model ./models/hanzi-dmd4 --threads 4
+python app.py --model ./models/hanzi-dmd4 --threads 4
 ```
 
 打开 `http://127.0.0.1:7860`，上传或录制参考音频并填写参考转写和目标文本。页面播放完成后的 WAV。需要逐块处理 PCM 时，可以接下面的 Python 接口。
@@ -46,7 +54,7 @@ lean-tts-demo --model ./models/hanzi-dmd4 --threads 4
 
 ```bash
 python -m pip install '.[training]'
-lean-tts-torch --checkpoint ./checkpoints/step_800000.pt \
+python infer_torch.py --checkpoint ./checkpoints/step_800000.pt \
   --codec-dir ./models/hanzi-base8 --reference-audio ./reference.wav \
   --reference-text "这是参考音频的转写。" \
   --text "今天下午，我们在办公室见面。" --output generated.wav

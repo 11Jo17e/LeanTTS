@@ -62,7 +62,7 @@ def main():
     global_c, time_c, duration_c = (
         torch.from_numpy(x) for x in run_embeddings(text_c, duration, step_times)
     )
-    from lean_tts_onnx.torch_model.sampling import chunk_ids_first
+    from lean_tts_onnx.torch_model.streaming import chunk_ids_first
     for ref, extra, width in ((31, 0, 8), (31, 8, 32), (3, 0, 5)):
         prefix = torch.randn(branches, ref + extra, model.latent_dim)
         if branches == 3:

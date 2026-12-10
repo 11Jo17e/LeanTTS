@@ -13,15 +13,17 @@ from pathlib import Path
 import numpy as np
 import torch
 import torch.distributed as dist
+import yaml
 from torch.nn.parallel import DistributedDataParallel as DDP
 from torch.utils.data import DataLoader, Subset
 
 from ..torch_model.text_encoder import TextEncoder, VOCAB_PATH
-from .latent_data import ShardBatchSampler, collate_latents
-from .captions import TranscriptDataset
-from ..torch_model.build import create_model, load_config
-from .clean_prefix import TASK_VERSION, make_task_generator, mixed_flow_batch, mixed_loss
-from .speech_cfg import make_speech_generator, drop_reference_prefix
+from .data import ShardBatchSampler, TranscriptDataset, collate_latents
+from ..torch_model.dfot_audio import create_model
+from .objective import (
+    TASK_VERSION, drop_reference_prefix, make_speech_generator, make_task_generator,
+    mixed_flow_batch, mixed_loss,
+)
 
 PARENT_TASK = {'version': TASK_VERSION, 'a_fraction': 0.5,
                'prefix_frames': [75, 125], 'long_prefix_frames': [126, 175],
@@ -140,7 +142,7 @@ def main():
     device = torch.device('cuda', local_rank) if cuda else torch.device('cpu')
     dist.init_process_group('nccl' if cuda else 'gloo')
     latent_stats = args.latent_stats
-    config = load_config(args.config)
+    config = yaml.safe_load(args.config.read_text(encoding="utf-8"))
     train = config['training']
     if train.get('grad_accum_steps', 1) != 1:
         raise ValueError('direct large batches require grad_accum_steps=1')

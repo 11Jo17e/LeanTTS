@@ -12,22 +12,23 @@ output="$(realpath -m "$3")"
 case "$4" in
     base8) branches=3; steps=8 ;;
     dmd4) branches=1; steps=4 ;;
-    *) echo "Unknown preset: $5" >&2; exit 2 ;;
+    *) echo "Unknown preset: $4" >&2; exit 2 ;;
 esac
 [[ ! -e "$output" ]] || { echo "Output exists: $output" >&2; exit 1; }
 here="$(cd "$(dirname "$0")" && pwd)"
+export PYTHONPATH="$here${PYTHONPATH:+:$PYTHONPATH}"
 work="$(mktemp -d "$(dirname "$output")/.onnx-build.XXXXXXXX")"
 trap 'echo "Build files retained in $work" >&2' ERR
 export PYTHONDONTWRITEBYTECODE=1 CUDA_VISIBLE_DEVICES=
 unset ONNX_REUSE
 py="${PYTHON:-python}"
-"$py" "$here/export/export.py" "$checkpoint" "$work" "$branches"
-"$py" "$here/export/export_append.py" "$checkpoint" "$work" "$branches"
-"$py" "$here/export/export_precomputed.py" "$checkpoint" "$work" "$branches" "$steps"
+"$py" "$here/onnx/export.py" "$checkpoint" "$work" "$branches"
+"$py" "$here/onnx/export_append.py" "$checkpoint" "$work" "$branches"
+"$py" "$here/onnx/export_precomputed.py" "$checkpoint" "$work" "$branches" "$steps"
 rm "$work/flow_cached.onnx"
 cp "$codec/"{redae_encoder,redae_decoder}.onnx "$work/"
 vocab="$("$py" -c 'from lean_tts_onnx.torch_model.text_encoder import VOCAB_PATH; print(VOCAB_PATH)')"
 cp "$vocab" "$work/"
-"$py" "$here/make_manifest.py" "$work" "$4" "$(basename "$checkpoint")"
+"$py" "$here/onnx/make_manifest.py" "$work" "$4" "$(basename "$checkpoint")"
 mv -Tn "$work" "$output"
 [[ ! -e "$work" ]] || { echo "Output appeared during export: $output" >&2; exit 1; }

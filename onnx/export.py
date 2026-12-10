@@ -6,7 +6,7 @@ import numpy as np
 import onnxruntime as ort
 import torch
 
-from lean_tts_onnx.torch_model.cached_flow import CachedChunkFlow
+from lean_tts_onnx.torch_model.streaming import CachedChunkFlow
 from lean_tts_onnx.torch_model.checkpoint import FlowCheckpoint
 from lean_tts_onnx.torch_model.dfot_audio import PreprocessedConditions
 from lean_tts_onnx.torch_model.transformer_layers import build_dense_chunk_mask

@@ -8,7 +8,7 @@ Use a UTF-8 JSONL manifest with one waveform and transcript per line. Paths may 
 
 ```bash
 python -m pip install '.[training]'
-lean-tts-encode-data --manifest ./audio/train.jsonl \
+python prepare_data.py encode --manifest ./audio/train.jsonl \
   --codec-dir ./models/hanzi-base8 \
   --latent-stats configs/redae_latent_stats.json \
   --output ./data/train
@@ -29,7 +29,7 @@ Each shard is a NumPy `.npy` array with shape `[total_frames, 64]` and dtype `fl
 Keep rows for each shard contiguous in the manifest. Offsets and lengths are in latent frames. `latent_audio_samples` is the unpadded audio length at 24 kHz. Each latent frame represents 960 samples. The caption is the transcript. The Hanzi frontend applies its training normalization.
 
 ```bash
-lean-tts-prepare-data --manifest ./data/train/train.jsonl \
+python prepare_data.py index --manifest ./data/train/train.jsonl \
   --latent-stats configs/redae_latent_stats.json
 ```
 

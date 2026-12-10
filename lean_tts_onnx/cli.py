@@ -10,7 +10,7 @@ from time import perf_counter
 from .bundle import read_bundle
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(prog="lean-tts")
     commands = parser.add_subparsers(dest="command", required=True)
     verify = commands.add_parser("verify", help="Verify a model bundle's SHA-256 checksums")
@@ -24,7 +24,7 @@ def main():
     run.add_argument("--seconds", type=float)
     run.add_argument("--threads", type=int, default=4)
     run.add_argument("--seed", type=int, default=1234)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         if args.command == "verify":
             config = read_bundle(args.model, verify=True)

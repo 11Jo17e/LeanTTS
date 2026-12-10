@@ -5,7 +5,7 @@ import math
 import torch
 
 from .checkpoint import FlowCheckpoint
-from .sampling import stream_latents
+from .streaming import stream_latents
 from ..redae import HOP, SAMPLE_RATE, RedAE, read_mono
 from ..runtime import _estimate_seconds
 from ..tokenizer import normalize_commas

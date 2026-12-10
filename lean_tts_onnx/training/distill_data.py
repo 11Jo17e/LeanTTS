@@ -2,9 +2,8 @@
 from torch.utils.data import DataLoader
 import torch
 
-from .captions import TranscriptDataset
-from .latent_data import ShardBatchSampler, collate_latents
-from ..torch_model.build import create_model
+from .data import ShardBatchSampler, TranscriptDataset, collate_latents
+from ..torch_model.dfot_audio import create_model
 from ..torch_model.checkpoint import load_ema_checkpoint, make_text_encoder
 
 
@@ -34,7 +33,7 @@ def teacher_and_encoder(path, device):
 def training_batches(args, model_config, device, *, seed, start=0, fixed_batch=False):
     dataset = TranscriptDataset(args.manifest, args.latent_stats)
     if dataset.frame_lengths is None:
-        raise ValueError("Run lean-tts-prepare-data to create the frame index")
+        raise ValueError("Run prepare_data.py index to create the frame index")
     if args.steps < 1 or args.workers < 0 or args.batch_size < 1:
         raise ValueError("Steps and batch size must be positive and workers must be nonnegative")
     def sampler(epoch, batch_offset=0):

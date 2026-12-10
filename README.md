@@ -12,6 +12,15 @@ Zero-shot text-to-speech in Chinese and English using the Hanzi Lean TTS model. 
 | [PyTorch](#pytorch-inference) | Run the text encoder and generator from a checkpoint |
 | [Training](docs/training.md) | Prepare data, train the base model and distill a four-step student |
 
+## Repository layout
+
+- `infer_onnx.py`, `infer_torch.py`, `app.py` run the supported inference interfaces.
+- `prepare_data.py`, `train.py`, `distill.py` run the data, training and distillation recipes.
+- `lean_tts_onnx/` contains the reusable runtime, PyTorch model and training implementations.
+- `onnx/` contains the graph exporters called by `export_onnx.sh`. See `configs/` and `examples/` for configuration and manifest examples.
+
+The installed commands (`lean-tts`, `lean-tts-demo`, `lean-tts-torch`, `lean-tts-encode-data`, `lean-tts-prepare-data` and `lean-tts-dmd`) are also available.
+
 ## Quickstart
 
 Use Python 3.10 or newer. The runtime performs CPU inference with NumPy and ONNX Runtime.
@@ -30,8 +39,8 @@ Use a local directory for each model. Each bundle includes a manifest, SHA-256 c
 | `hanzi-dmd4` | Hanzi DMD 2000 | 4 steps, guidance distilled into the student |
 
 ```bash
-lean-tts verify --model ./models/hanzi-base8
-lean-tts infer --model ./models/hanzi-base8 \
+python infer_onnx.py verify --model ./models/hanzi-base8
+python infer_onnx.py --model ./models/hanzi-base8 \
   --reference-audio ./reference.wav \
   --reference-text "This is the transcript of the reference recording." \
   --text "Please leave the package by the front door." \
@@ -46,7 +55,7 @@ Install the demo extra and launch it with a local model bundle.
 
 ```bash
 python -m pip install '.[demo]'
-lean-tts-demo --model ./models/hanzi-dmd4 --threads 4
+python app.py --model ./models/hanzi-dmd4 --threads 4
 ```
 
 Open `http://127.0.0.1:7860`, upload or record a reference, enter its transcript and type the target text. The page plays the completed WAV. Use the PCM interface below to handle blocks as they arrive.
@@ -75,7 +84,7 @@ Reuse the same `LeanTTS` instance for serial requests to keep ONNX sessions load
 
 ```bash
 python -m pip install '.[training]'
-lean-tts-torch --checkpoint ./checkpoints/step_800000.pt \
+python infer_torch.py --checkpoint ./checkpoints/step_800000.pt \
   --codec-dir ./models/hanzi-base8 --reference-audio ./reference.wav \
   --reference-text "This is the reference transcript." \
   --text "Please leave the package by the front door." --output generated.wav
@@ -94,9 +103,9 @@ The exporter uses the PyTorch model implementation in this repository and matchi
 ```bash
 python -m pip install '.[training,export]'
 mkdir -p models
-bash tools/export_models.sh ./checkpoints/step_800000.pt \
+bash export_onnx.sh ./checkpoints/step_800000.pt \
   ./models/hanzi-base8 ./models/new-base8 base8
-bash tools/export_models.sh ./checkpoints/dmd_002000.pt \
+bash export_onnx.sh ./checkpoints/dmd_002000.pt \
   ./models/hanzi-dmd4 ./models/new-dmd4 dmd4
 ```
 

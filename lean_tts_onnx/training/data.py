@@ -1,4 +1,4 @@
-"""Read existing FireRedAudio Emilia latent shards without re-encoding audio."""
+"""RedAE latent dataset, normalization and length-bucketed sampling."""
 import json
 from collections import OrderedDict
 from pathlib import Path
@@ -7,7 +7,26 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset, Sampler
 
-from .data_format import DIM, HOP, SAMPLE_RATE, load_stats
+SAMPLE_RATE, HOP, DIM = 24000, 960, 64
+
+
+def load_stats(path, codec_id):
+    stats = json.loads(Path(path).read_text(encoding="utf-8"))
+    if stats["codec_id"] != codec_id:
+        raise ValueError("Latents and statistics use different codec identities")
+    mean, std = torch.tensor(stats["mean"], dtype=torch.float32), torch.tensor(stats["std"], dtype=torch.float32)
+    if mean.shape != (DIM,) or std.shape != (DIM,):
+        raise ValueError("Expected 64 per-channel means and standard deviations")
+    if not torch.isfinite(mean).all() or not torch.isfinite(std).all() or (std <= 1e-6).any():
+        raise ValueError("Invalid or degenerate latent statistics")
+    return stats, mean, std
+
+
+def plain_transcript(caption):
+    for prefix, suffix in (('A person says, "', '"'), ('一人说：“', '”')):
+        if caption.startswith(prefix) and caption.endswith(suffix):
+            return caption[len(prefix):-len(suffix)].strip()
+    return caption.strip()
 
 
 def sidecar(manifest, suffix):
@@ -29,7 +48,7 @@ def build_offsets(manifest):
     return target
 
 
-class LatentShardDataset(Dataset):
+class TranscriptDataset(Dataset):
     def __init__(self, manifest, stats_path, max_open_shards=16):
         self.manifest = Path(manifest).resolve()
         metadata_path = sidecar(self.manifest, '.meta.json')
@@ -108,7 +127,7 @@ class LatentShardDataset(Dataset):
         samples = int(item['latent_audio_samples'])
         if not 0 < samples <= frames * HOP or frames != (samples + HOP - 1) // HOP:
             raise ValueError('latent frame count does not match audio sample count')
-        return {'latent': torch.from_numpy(latent), 'caption': item['caption'],
+        return {'latent': torch.from_numpy(latent), 'caption': plain_transcript(item['caption']),
                 'duration': samples / SAMPLE_RATE}
 
 

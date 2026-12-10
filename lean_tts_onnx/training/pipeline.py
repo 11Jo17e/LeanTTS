@@ -2,6 +2,7 @@
 import argparse
 import fcntl
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -22,7 +23,10 @@ def launch(stage, output, common, **options):
         if value is not None:
             argv.extend(("--" + name.replace("_", "-"), str(value)))
     print(f"Starting {stage} in {output}", flush=True)
-    subprocess.run(argv, check=True)
+    package_root = str(Path(__file__).resolve().parents[2])
+    env = os.environ.copy()
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, (package_root, env.get("PYTHONPATH"))))
+    subprocess.run(argv, check=True, env=env)
 
 
 def main():

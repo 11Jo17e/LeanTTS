@@ -8,7 +8,7 @@ Prepare the [latent manifest and matching stats](data.md), then run the trainer 
 
 ```bash
 python -m pip install '.[training]'
-torchrun --standalone --nproc-per-node=1 --module lean_tts_onnx.training.train \
+torchrun --standalone --nproc-per-node=1 train.py \
   --config configs/hanzi384.yaml --train-manifest ./data/train/train.jsonl \
   --latent-stats configs/redae_latent_stats.json --output ./runs/base
 ```
@@ -26,7 +26,7 @@ The [DMD configuration](../configs/dmd.yaml) follows three stages. The teacher u
 | DMD | Start from the rollout EMA. Run 500 student updates with five fake-score updates per student update, batch size 32 and gradients through the last two sampling steps. |
 
 ```bash
-lean-tts-dmd --config configs/dmd.yaml --teacher ./runs/base/step_800000.pt \
+python distill.py --config configs/dmd.yaml --teacher ./runs/base/step_800000.pt \
   --manifest ./data/train/train.jsonl --latent-stats configs/redae_latent_stats.json \
   --output ./runs/hanzi-dmd
 ```
@@ -34,7 +34,7 @@ lean-tts-dmd --config configs/dmd.yaml --teacher ./runs/base/step_800000.pt \
 The recipe saves checkpoints under `warm/`, `rollout/` and `dmd/`. To continue the same DMD run to 2,000 updates, keep the output directory and give the previous DMD checkpoint:
 
 ```bash
-lean-tts-dmd --config configs/dmd.yaml --teacher ./runs/base/step_800000.pt \
+python distill.py --config configs/dmd.yaml --teacher ./runs/base/step_800000.pt \
   --manifest ./data/train/train.jsonl --latent-stats configs/redae_latent_stats.json \
   --output ./runs/hanzi-dmd --resume-dmd ./runs/hanzi-dmd/dmd/dmd_000500.pt \
   --dmd-steps 2000
@@ -47,7 +47,7 @@ The DMD checkpoint carries the student EMA, fake-score model, optimizer states a
 Create a compact checkpoint for inference or use as a distillation teacher.
 
 ```bash
-python tools/package_torch.py ./runs/base/step_800000.pt ./checkpoints/hanzi-base8.pt
+python package_torch.py ./runs/base/step_800000.pt ./checkpoints/hanzi-base8.pt
 ```
 
 The destination parent must exist. The compact checkpoint retains the generator EMA, text encoder EMA, vocabulary hash, step and model configuration. Keep the full training checkpoint when you need optimizer and RNG state for resume.

@@ -432,3 +432,12 @@ def get_id2chunk_random(B: int, L: int, boundary_prob: float,
     id2chunk = torch.where(pad_mask, last_id + 1, id2chunk)
 
     return id2chunk
+
+
+def create_model(config):
+    m = config['model']
+    return DFoTAudio(latent_dim=m['latent_dim'], text_dim=m['text_encoder_dim_for_gen'],
+                     hidden_dim=m['hidden_dim'], depth=m['depth'], fused_depth=m['fused_depth'],
+                     num_heads=m['num_heads'], mlp_ratio=m['mlp_ratio'],
+                     latent_seq_len=m['latent_seq_len'], text_seq_len=m['text_seq_len'],
+                     chunk_size=m['chunk_size'], v2=m['v2'], use_duration_cond=m['use_duration_cond'])

@@ -3,7 +3,7 @@ from hashlib import sha256
 
 import torch
 
-from .build import create_model
+from .dfot_audio import create_model
 from .text_encoder import TextEncoder, VOCAB_PATH
 
 

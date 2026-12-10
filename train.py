@@ -1,0 +1,6 @@
+"""Train the Hanzi model. Launch with torchrun."""
+from lean_tts_onnx.training.train import main
+
+
+if __name__ == "__main__":
+    main()
