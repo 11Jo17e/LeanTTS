@@ -2,10 +2,10 @@
 
 Each preset has its own directory. Copy the complete directory to the inference host and pass it to `lean-tts infer --model`. The shell command `lean-tts verify --model /path/to/bundle` verifies every required graph and the vocabulary.
 
-| Preset directory | Source checkpoint | Sampling |
+| Model | Source checkpoint | Sampling |
 | --- | --- | --- |
-| `hanzi-base8` | `step_800000.pt` EMA | Eight Euler steps with text CFG 5 and speech CFG 2 |
-| `hanzi-dmd4` | `dmd_002000.pt` EMA | Four Euler steps with one conditioned branch |
+| LeanTTS 8-Step | `step_800000.pt` EMA | Eight Euler steps with text CFG 5 and speech CFG 2 |
+| LeanTTS 4-Step | `dmd_002000.pt` EMA | Four Euler steps with one conditioned branch |
 
 | File | Role |
 | --- | --- |

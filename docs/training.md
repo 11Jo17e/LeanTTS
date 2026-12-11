@@ -1,4 +1,4 @@
-# Hanzi training and distillation
+# LeanTTS training and distillation
 
 The PyTorch text encoder and generator live under `lean_tts_onnx.torch_model`. The [base configuration](../configs/hanzi384.yaml) matches the width-384, depth-8 Hanzi model. The example retains the 400-utterance cap and 40,000-frame budget per GPU. The trainer buckets by sequence length, learns from the original flow-matching task and a clean-reference-prefix task, and applies independent text and reference dropout as specified by the model recipe.
 
@@ -40,7 +40,7 @@ python distill.py --config configs/dmd.yaml --teacher ./runs/base/step_800000.pt
   --dmd-steps 2000
 ```
 
-The DMD checkpoint carries the student EMA, fake-score model, optimizer states and RNG state. Export the resulting EMA with the [ONNX export command](../README.md#export). Load checkpoints from a trusted source.
+The DMD checkpoint carries the student EMA, fake-score model, optimizer states and RNG state. Export the resulting EMA with the [ONNX export command](inference.md#export-to-onnx). Load checkpoints from a trusted source.
 
 ## Package an EMA checkpoint
 

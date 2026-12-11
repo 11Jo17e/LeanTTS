@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "lean-tts-onnx"
 version = "0.3.1"
-description = "LeanTTS Hanzi inference, training and distillation"
+description = "LeanTTS text-to-speech inference, training and distillation"
 readme = "README.md"
 license = "Apache-2.0 AND MIT"
 license-files = ["LICENSE", "MODEL_LICENSE.md", "THIRD_PARTY_NOTICES.md", "licenses/*.txt"]

@@ -6,7 +6,7 @@ import unittest
 
 import numpy as np
 
-from benchmark import read_requests, summarize
+from cpuRTF_benchmark import read_requests, summarize
 from lean_tts_onnx.runtime import _chunk_ids
 
 

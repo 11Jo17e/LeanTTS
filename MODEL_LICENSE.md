@@ -1,6 +1,6 @@
 # Model weight license
 
-The original LeanTTS Hanzi base and DMD student weights released by the
+The original LeanTTS base and DMD student weights released by the
 LeanTTS project are licensed under the
 [Apache License, Version 2.0](LICENSE). This covers the LeanTTS PyTorch
 checkpoints and their corresponding ONNX text encoder and generator exports.

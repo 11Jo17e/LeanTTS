@@ -1,4 +1,4 @@
-"""Local browser demo for the Lean TTS ONNX runtime."""
+"""Local browser demo for the LeanTTS runtime."""
 import argparse
 from pathlib import Path
 
@@ -23,8 +23,8 @@ def create_demo(model, gr):
         samples = np.round(np.clip(pcm, -1.0, 32767 / 32768) * 32768).astype(np.int16)
         return model.sample_rate, samples
 
-    with gr.Blocks(title="Lean TTS ONNX", analytics_enabled=False) as demo:
-        gr.Markdown("# Lean TTS ONNX")
+    with gr.Blocks(title="LeanTTS", analytics_enabled=False) as demo:
+        gr.Markdown("# LeanTTS")
         with gr.Row():
             with gr.Column():
                 reference_audio = gr.Audio(sources=["upload", "microphone"], type="filepath",

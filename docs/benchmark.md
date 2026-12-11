@@ -7,10 +7,10 @@ affinity alongside the JSON results.
 
 ```bash
 python -m pip install .
-taskset -c 16-19 python benchmark.py --model ./models/hanzi-base8 \
+taskset -c 16-19 python cpuRTF_benchmark.py --model ./models/leantts \
   --manifest ./examples/benchmark_manifest.jsonl --threads 4 --warmup 5 \
   --output base8.json
-taskset -c 16-19 python benchmark.py --model ./models/hanzi-dmd4 \
+taskset -c 16-19 python cpuRTF_benchmark.py --model ./models/leantts-4step \
   --manifest ./examples/benchmark_manifest.jsonl --threads 4 --warmup 5 \
   --output dmd4.json
 ```
