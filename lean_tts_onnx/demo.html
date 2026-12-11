@@ -5,66 +5,121 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LeanTTS</title>
   <style>
-    :root { color-scheme: light; font: 16px/1.45 system-ui, sans-serif; color: #182a30; background: #f4f7f5; }
+    :root {
+      color-scheme: light;
+      font: 16px/1.5 system-ui, sans-serif;
+      color: #18302b;
+      background: #f4f4ed;
+      --ink: #18302b;
+      --accent: #185847;
+      --line: #d6dfd6;
+      --muted: #536660;
+    }
+    * { box-sizing: border-box; }
     body { margin: 0; }
-    main { max-width: 54rem; margin: auto; padding: 2.5rem 1rem; }
-    h1 { margin: 0 0 .2rem; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.04em; }
-    h2 { margin: 0 0 .8rem; font-size: 1.1rem; }
-    p { margin: 0 0 1.25rem; color: #495b62; }
-    form, section { margin-bottom: 1rem; padding: 1.25rem; background: #fff; border: 1px solid #d4e1dc; border-radius: .8rem; }
-    label { display: block; margin: .8rem 0 .35rem; font-weight: 600; }
-    input, textarea, button { font: inherit; }
-    textarea, input[type="number"] { box-sizing: border-box; padding: .55rem .65rem; border: 1px solid #a9bcb4; border-radius: .4rem; }
-    textarea { width: 100%; resize: vertical; }
+    main { max-width: 70rem; margin: auto; padding: clamp(1.4rem, 4vw, 3rem) clamp(1rem, 4vw, 2.5rem); }
+    header { display: flex; align-items: center; gap: 1.1rem; margin: 0 0 2rem; }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(2.2rem, 5vw, 3.65rem); font-weight: 760; line-height: 1; letter-spacing: -.07em; }
+    h2 { font-size: 1.08rem; font-weight: 680; }
+    header p, .help { color: var(--muted); }
+    header p { margin-top: .42rem; }
+    .brand-mark { display: inline-flex; flex: 0 0 auto; align-items: center; gap: .22rem; padding: .65rem; height: 3.4rem; border-radius: 1rem; background: #dae9dc; }
+    .brand-mark i { width: .24rem; height: var(--height); border-radius: 1rem; background: var(--accent); }
+    .workbench { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(16rem, 1fr); align-items: start; gap: 1.15rem; }
+    form, .playback { border-radius: 1.25rem; padding: clamp(1rem, 3vw, 1.6rem); }
+    form { background: #fcfdf8; border: 1px solid var(--line); }
+    .editor + .editor { border-top: 1px solid var(--line); margin-top: 1.4rem; padding-top: 1.3rem; }
+    .help { font-size: .875rem; margin-top: .35rem; }
+    label { display: block; font-size: .875rem; font-weight: 620; margin: .9rem 0 .33rem; }
+    input, textarea, select, button { font: inherit; }
+    textarea, input[type="number"], select {
+      color: var(--ink); background: #fff; border: 1px solid #b7c6bd; border-radius: .55rem; padding: .55rem .68rem;
+    }
+    textarea { width: 100%; resize: vertical; min-height: 5.6rem; }
+    textarea::placeholder, input::placeholder { color: #657a72; }
     input[type="number"] { max-width: 10rem; }
-    button { padding: .55rem .85rem; border: 1px solid #b1c3bb; border-radius: .4rem; color: #21433c; background: #fff; cursor: pointer; }
-    button[type="submit"] { background: #17614e; color: #fff; border-color: #17614e; }
+    input[type="file"] { min-width: 0; max-width: 100%; font-size: .875rem; }
+    button, ::file-selector-button {
+      color: var(--accent); background: #f6faf5; border: 1px solid #adbfaf; border-radius: .56rem;
+      padding: .53rem .78rem; cursor: pointer;
+    }
+    ::file-selector-button { margin-right: .55rem; font-weight: 620; }
+    button[type="submit"] { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 650; padding-inline: 1.1rem; }
     button:disabled { opacity: .55; cursor: default; }
+    :focus-visible { outline: 2px solid #23836a; outline-offset: 3px; }
     .row { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
-    .actions { margin-top: 1rem; }
-    .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-    audio { display: block; width: 100%; margin-top: .65rem; }
-    .metric { margin: 0 0 .4rem; color: #17614e; font-weight: 650; }
-    output { margin-left: .5rem; font-variant-numeric: tabular-nums; }
-    #status { min-height: 1.45em; margin: 0; }
+    .controls { justify-content: space-between; align-items: flex-end; margin-top: .25rem; }
+    .choices { margin-top: .9rem; }
+    .choices label { margin: 0; }
+    audio { display: block; width: 100%; margin-top: .7rem; }
+    .playback { background: #143731; color: #f0f8ef; }
+    .metric-label { margin-top: 1.5rem; color: #b9d0c3; font-size: .88rem; font-weight: 550; }
+    output { display: block; min-height: 1.3em; color: #e3f8dc; font-size: clamp(2.55rem, 6vw, 4rem); font-weight: 720; font-variant-numeric: tabular-nums; letter-spacing: -.06em; }
+    .playback .help { color: #c3d9cc; }
+    #waveform { display: block; width: 100%; height: 4.4rem; margin: .9rem 0; border-block: 1px solid #37534c; }
+    #status, #transcript-status { min-height: 1.5em; }
+    #status { color: #dcf0e1; font-size: .92rem; }
     [hidden] { display: none !important; }
-    @media (max-width: 38rem) { .columns { grid-template-columns: 1fr; gap: 0; } }
+    @media (max-width: 47rem) { .workbench { grid-template-columns: minmax(0, 1fr); } }
   </style>
 </head>
-<body>
+<body data-whisper="false">
 <main>
-  <h1>LeanTTS</h1>
-  <p>Generate Chinese or English speech in a reference voice and listen as it is synthesized.</p>
-  <form id="synthesis">
-    <label for="upload">Reference audio</label>
-    <div class="row">
-      <input id="upload" type="file" accept="audio/*">
-      <button id="record" type="button">Record microphone</button>
-    </div>
-    <audio id="reference-preview" controls hidden></audio>
-    <div class="columns">
-      <div>
+  <header>
+    <span class="brand-mark" aria-hidden="true">
+      <i style="--height:.65rem"></i><i style="--height:1.25rem"></i><i style="--height:1.8rem"></i><i style="--height:1.05rem"></i><i style="--height:.5rem"></i>
+    </span>
+    <div><h1>LeanTTS</h1><p>Stream Chinese and English speech from a reference recording.</p></div>
+  </header>
+  <div class="workbench">
+    <form id="synthesis">
+      <div class="editor">
+        <h2>Reference voice</h2>
+        <label for="upload">Audio recording</label>
+        <div class="row">
+          <input id="upload" type="file" accept="audio/*">
+          <button id="record" type="button">Record microphone</button>
+        </div>
+        <audio id="reference-preview" controls hidden></audio>
+        <div id="transcript-options" class="row choices" hidden>
+          <label for="transcript-mode">Transcript mode</label>
+          <select id="transcript-mode">
+            <option value="auto">Whisper auto-transcribe</option>
+            <option value="manual">Enter manually</option>
+          </select>
+          <button id="transcribe" type="button" disabled>Transcribe again</button>
+        </div>
         <label for="reference-text">Reference transcript</label>
-        <textarea id="reference-text" rows="4" required placeholder="Enter exactly what is spoken in the recording."></textarea>
+        <textarea id="reference-text" rows="3" required placeholder="Enter the words spoken in the recording."></textarea>
+        <p id="transcript-status" class="help" role="status" hidden></p>
       </div>
-      <div>
+      <div class="editor">
+        <h2>Speech to generate</h2>
         <label for="target-text">Text to synthesize</label>
-        <textarea id="target-text" rows="4" required placeholder="Type what you want to hear."></textarea>
+        <textarea id="target-text" rows="3" required placeholder="Type what you want to hear."></textarea>
+        <div class="row controls">
+          <div>
+            <label for="seconds">Duration in seconds <small>(optional)</small></label>
+            <input id="seconds" type="number" min="0.01" max="30.72" step="0.01" placeholder="Automatic">
+          </div>
+          <div class="row">
+            <button id="generate" type="submit">Generate and play</button>
+            <button id="stop" type="button" disabled>Stop</button>
+          </div>
+        </div>
       </div>
-    </div>
-    <label for="seconds">Duration in seconds <small>(optional)</small></label>
-    <input id="seconds" type="number" min="0.01" max="30.72" step="0.01" placeholder="Automatic">
-    <div class="row actions">
-      <button id="generate" type="submit">Generate and play</button>
-      <button id="stop" type="button" disabled>Stop</button>
-    </div>
-  </form>
-  <section aria-labelledby="playback-heading">
-    <h2 id="playback-heading">Playback</h2>
-    <p class="metric">Time to first audio <output id="first-audio">—</output></p>
-    <p id="status" role="status">Waiting for a request.</p>
-    <audio id="replay" controls hidden></audio>
-  </section>
+    </form>
+    <section class="playback" aria-labelledby="playback-heading">
+      <h2 id="playback-heading">Streaming playback</h2>
+      <p id="first-audio-label" class="metric-label">Time to first audio</p>
+      <output id="first-audio" aria-labelledby="first-audio-label">—</output>
+      <p class="help">From clicking Generate to the first segment playing.</p>
+      <canvas id="waveform" width="450" height="74" aria-label="Generated waveform" role="img"></canvas>
+      <p id="status" role="status">Waiting for a request.</p>
+      <audio id="replay" controls aria-label="Replay generated speech" hidden></audio>
+    </section>
+  </div>
 </main>
 <script>
   const get = id => document.getElementById(id);
@@ -76,11 +131,54 @@
   const status = get("status");
   const preview = get("reference-preview");
   const replay = get("replay");
+  const waveform = get("waveform");
+  const transcriptMode = get("transcript-mode");
+  const transcript = get("reference-text");
+  const transcribe = get("transcribe");
+  const transcriptStatus = get("transcript-status");
+  const hasWhisper = document.body.dataset.whisper === "true";
   const audioSources = new Set();
+  const waveformLevels = [];
+  let transcriptionRequest;
   let context;
   let micRecorder;
   let recordedAudio;
   let request;
+
+  if (hasWhisper) {
+    get("transcript-options").hidden = false;
+    transcriptStatus.hidden = false;
+    transcriptStatus.textContent = "Whisper can fill this in after you choose a recording. You can edit the result.";
+  } else {
+    transcriptMode.value = "manual";
+  }
+
+  function drawWaveform() {
+    const plot = waveform.getContext("2d");
+    const {width, height} = waveform;
+    plot.clearRect(0, 0, width, height);
+    plot.fillStyle = "#668c7d";
+    plot.fillRect(0, height / 2, width, 1);
+    const levels = waveformLevels.slice(-75);
+    plot.fillStyle = "#b5edd0";
+    levels.forEach((value, i) => {
+      const bar = Math.min(height, 2 + value * height * 3);
+      plot.fillRect(i * 6, (height - bar) / 2, 3, bar);
+    });
+  }
+
+  function updateWaveform(samples, rate) {
+    const hop = Math.max(1, Math.round(rate * 0.025));
+    for (let start = 0; start < samples.length; start += hop) {
+      const end = Math.min(samples.length, start + hop);
+      let energy = 0;
+      for (let i = start; i < end; i++) energy += samples[i] ** 2;
+      waveformLevels.push(Math.sqrt(energy / (end - start)));
+    }
+    drawWaveform();
+  }
+
+  drawWaveform();
 
   function setAudio(element, blob) {
     if (element.src) URL.revokeObjectURL(element.src);
@@ -89,9 +187,79 @@
     else element.removeAttribute("src");
   }
 
+  async function prepareAudio() {
+    context ??= new AudioContext();
+    if (context.state !== "running") await context.resume();
+  }
+
+  function primeAudio() {
+    // Generation can retry in its own click handler if this gesture cannot unlock audio.
+    prepareAudio().catch(() => {});
+  }
+
+  function cancelTranscription() {
+    if (transcriptionRequest) transcriptionRequest.abort();
+    transcriptionRequest = undefined;
+    transcribe.disabled = !recordedAudio && !upload.files.length;
+  }
+
+  async function transcribeReference() {
+    cancelTranscription();
+    if (!hasWhisper || transcriptMode.value !== "auto" || (!recordedAudio && !upload.files.length)) return;
+    const controller = new AbortController();
+    transcriptionRequest = controller;
+    transcribe.disabled = true;
+    transcriptStatus.textContent = "Transcribing the reference recording…";
+    try {
+      const audio = await referenceFile();
+      const data = new FormData();
+      data.append("reference_audio", audio, audio.name || "reference.wav");
+      const response = await fetch("/transcribe", {method: "POST", body: data, signal: controller.signal});
+      const result = await response.json();
+      if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "Whisper could not transcribe this recording.");
+      if (!controller.signal.aborted) {
+        transcript.value = result.text;
+        transcriptStatus.textContent = "Whisper transcript ready. Edit it if needed.";
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) transcriptStatus.textContent = error.message || "Enter the transcript manually.";
+    } finally {
+      if (transcriptionRequest === controller) {
+        transcriptionRequest = undefined;
+        transcribe.disabled = false;
+      }
+    }
+  }
+
+  function referenceChanged() {
+    if (hasWhisper && transcriptMode.value === "auto") {
+      transcript.value = "";
+      transcribeReference();
+    }
+  }
+
+  transcriptMode.addEventListener("change", () => {
+    transcribe.hidden = transcriptMode.value !== "auto";
+    if (transcriptMode.value === "auto") transcribeReference();
+    else {
+      cancelTranscription();
+      transcriptStatus.textContent = "Enter or edit the transcript below.";
+    }
+  });
+  transcribe.addEventListener("click", transcribeReference);
+  transcript.addEventListener("input", () => {
+    if (transcriptionRequest) {
+      cancelTranscription();
+      transcriptStatus.textContent = "Using your edited transcript.";
+    }
+  });
+
+  upload.addEventListener("click", primeAudio);
   upload.addEventListener("change", () => {
+    primeAudio();
     recordedAudio = undefined;
     setAudio(preview, upload.files[0]);
+    referenceChanged();
   });
 
   record.addEventListener("click", async () => {
@@ -99,6 +267,7 @@
       micRecorder.stop();
       return;
     }
+    primeAudio();
     record.disabled = true;
     try {
       const microphone = await navigator.mediaDevices.getUserMedia({audio: true});
@@ -115,6 +284,7 @@
           record.textContent = "Record microphone";
           setAudio(preview, recordedAudio);
           status.textContent = "Reference recorded.";
+          referenceChanged();
         };
         micRecorder.start();
         upload.disabled = true;
@@ -192,6 +362,8 @@
     setAudio(replay, null);
     preview.pause();
     firstAudio.textContent = "—";
+    waveformLevels.length = 0;
+    drawWaveform();
     status.textContent = "Waiting for the first audio segment…";
     generate.disabled = true;
     upload.disabled = true;
@@ -201,8 +373,7 @@
     const chunks = [];
     let finished = false;
     try {
-      context ??= new AudioContext();
-      await context.resume();
+      await prepareAudio();
       const audio = await referenceFile();
       const form = new FormData();
       form.append("reference_audio", audio, audio.name || "reference.wav");
@@ -257,6 +428,7 @@
             status.textContent = "Playing audio as it arrives…";
           }
           chunks.push(pcm);
+          updateWaveform(samples, rate);
         }
       }
       if (!finished || !chunks.length) throw new Error("The audio stream ended early.");

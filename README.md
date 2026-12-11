@@ -31,6 +31,8 @@ python app.py --model ./models/leantts
 
 Open the local address printed in the terminal. Upload or record a voice sample, enter its transcript, then type the text you want to hear. Audio plays as it is generated, and the page shows the wait for the first sound.
 
+To auto-fill the reference transcript, install `".[demo,asr]"` and launch with `--whisper-model ./models/whisper-base`. The directory should contain a local Transformers Whisper model. The transcript stays editable, and you can switch to manual input.
+
 ## How it works
 
 LeanTTS uses the reference recording to guide the voice and generates 24 kHz mono audio one segment at a time.

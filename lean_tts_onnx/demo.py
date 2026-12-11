@@ -13,7 +13,7 @@ from .runtime import LeanTTS
 MAX_UPLOAD_BYTES = 32 * 1024 * 1024
 
 
-def create_demo(model):
+def create_demo(model, transcribe=None):
     import numpy as np
     from fastapi import FastAPI, File, Form, HTTPException, UploadFile
     from fastapi.responses import HTMLResponse, StreamingResponse
@@ -21,11 +21,37 @@ def create_demo(model):
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     html = Path(__file__).with_name("demo.html").read_text(encoding="utf-8")
+    html = html.replace('data-whisper="false"', f'data-whisper="{str(transcribe is not None).lower()}"')
     inference_lock = asyncio.Lock()
 
     @app.get("/", response_class=HTMLResponse)
     async def index():
         return html
+
+    async def read_reference(reference_audio):
+        try:
+            audio = await reference_audio.read(MAX_UPLOAD_BYTES + 1)
+        finally:
+            await reference_audio.close()
+        if not audio:
+            raise HTTPException(422, "Choose a reference recording.")
+        if len(audio) > MAX_UPLOAD_BYTES:
+            raise HTTPException(413, "Choose a reference recording smaller than 32 MiB.")
+        return audio
+
+    @app.post("/transcribe")
+    async def transcribe_reference(reference_audio: UploadFile = File(...)):
+        if transcribe is None:
+            raise HTTPException(404, "Whisper is unavailable. Enter the transcript manually.")
+        audio = await read_reference(reference_audio)
+        try:
+            async with inference_lock:
+                text = await run_in_threadpool(transcribe, audio)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        if not text:
+            raise HTTPException(422, "No speech was recognized. Enter the transcript manually.")
+        return {"text": text}
 
     @app.post("/synthesize")
     async def synthesize(
@@ -36,14 +62,7 @@ def create_demo(model):
     ):
         if not reference_text.strip() or not target_text.strip():
             raise HTTPException(422, "Enter both the reference transcript and the text to synthesize.")
-        try:
-            audio = await reference_audio.read(MAX_UPLOAD_BYTES + 1)
-        finally:
-            await reference_audio.close()
-        if not audio:
-            raise HTTPException(422, "Choose a reference recording.")
-        if len(audio) > MAX_UPLOAD_BYTES:
-            raise HTTPException(413, "Choose a reference recording smaller than 32 MiB.")
+        audio = await read_reference(reference_audio)
 
         async def stream():
             async with inference_lock:
@@ -98,6 +117,7 @@ def main():
     parser = argparse.ArgumentParser(prog="lean-tts-demo")
     parser.add_argument("--model", required=True, type=Path, help="Path to a complete model bundle")
     parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--whisper-model", type=Path, help="Optional local Whisper model directory")
     parser.add_argument("--port", type=int, default=7860)
     args = parser.parse_args()
 
@@ -112,7 +132,15 @@ def main():
     started = perf_counter()
     warm_up(model)
     print(f"Warm-up finished in {perf_counter() - started:.2f} s.", flush=True)
-    uvicorn.run(create_demo(model), host="127.0.0.1", port=args.port)
+    transcribe = None
+    if args.whisper_model is not None:
+        from .whisper import WhisperTranscriber
+
+        try:
+            transcribe = WhisperTranscriber(args.whisper_model, threads=min(args.threads, 2))
+        except ImportError as error:
+            parser.exit(1, f"Install the Whisper extra with python -m pip install '.[demo,asr]' ({error}).\n")
+    uvicorn.run(create_demo(model, transcribe), host="127.0.0.1", port=args.port)
 
 
 if __name__ == "__main__":

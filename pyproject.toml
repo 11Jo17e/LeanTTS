@@ -20,6 +20,7 @@ dependencies = [
 
 [project.optional-dependencies]
 demo = ["fastapi>=0.115.3,<1", "python-multipart>=0.0.22,<1", "uvicorn>=0.30,<1"]
+asr = ["torch>=2.7,<3", "transformers>=4.57,<5"]
 training = ["torch>=2.7,<3", "einops>=0.8,<1", "PyYAML>=6,<7"]
 export = ["onnx>=1.16,<2"]
 
