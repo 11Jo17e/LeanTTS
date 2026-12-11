@@ -30,5 +30,7 @@ cp "$codec/"{redae_encoder,redae_decoder}.onnx "$work/"
 vocab="$("$py" -c 'from lean_tts_onnx.torch_model.text_encoder import VOCAB_PATH; print(VOCAB_PATH)')"
 cp "$vocab" "$work/"
 "$py" "$here/onnx/make_manifest.py" "$work" "$4" "$(basename "$checkpoint")"
+cp "$here/THIRD_PARTY_NOTICES.md" "$work/"
+cp -r "$here/licenses" "$work/"
 mv -Tn "$work" "$output"
 [[ ! -e "$work" ]] || { echo "Output appeared during export: $output" >&2; exit 1; }

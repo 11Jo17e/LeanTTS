@@ -25,4 +25,7 @@ The eight-step graph uses three branches, in the order full conditioning, no tex
 
 The CPU runtime creates one session per graph and keeps intra-op spinning enabled for the repeatedly called flow graph. It carries the generator attention and convolution state between generated blocks. RedAE encodes the reference once and decodes each new latent block.
 
+New ONNX exports include `THIRD_PARTY_NOTICES.md` and `licenses/`. Keep
+these files with the model bundle when redistributing it.
+
 The inference wheel includes the CLI and the Python runtime. The source tree also includes the checkpoint exporter. Export was exercised with PyTorch 2.7, ONNX 1.16 and ONNX Runtime 1.23.2.

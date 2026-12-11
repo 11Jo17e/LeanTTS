@@ -1,4 +1,7 @@
-"""F5-style text encoder with direct Unicode Han tokens."""
+"""F5-style text encoder with direct Unicode Han tokens.
+
+F5-TTS attribution and the upstream MIT license are in THIRD_PARTY_NOTICES.md.
+"""
 from pathlib import Path
 
 import torch

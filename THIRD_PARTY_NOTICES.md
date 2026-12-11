@@ -1,27 +1,43 @@
 # Third-party notices
 
+## F5-TTS
+
+The Hanzi text encoder in `lean_tts_onnx/torch_model/text_encoder.py`
+adapts the positional embedding, global response normalization and
+ConvNeXt V2 block implementation from
+[F5-TTS](https://github.com/SWivid/F5-TTS/blob/main/src/f5_tts/model/modules.py).
+LeanTTS uses its own character vocabulary and masks padding before global
+response normalization.
+
+The upstream code is MIT-licensed. The
+[upstream license with its copyright notice](licenses/F5-TTS-MIT.txt)
+is included here. F5-TTS publishes its pretrained weights under separate
+terms. LeanTTS does not include F5-TTS pretrained weights.
+[F5-TTS license information](https://github.com/SWivid/F5-TTS#license)
+
 ## RedAE (FireRedAudio)
 
-LeanTTS uses RedAE for audio encoding and decoding. The LeanTTS model bundles
-contain `redae_encoder.onnx` and `redae_decoder.onnx`, exported from the RedAE
-weights without retraining or fine-tuning. The PyTorch inference entry point
-uses those codec graphs as well. The graphs are separate from the source and
-Python package.
+The LeanTTS model bundles contain `redae_encoder.onnx` and
+`redae_decoder.onnx`. These graphs are ONNX exports of the RedAE codec
+using the original weights without retraining or fine-tuning. Both
+LeanTTS inference backends use these graphs. They are distributed
+separately from the source and Python package.
 
-| Upstream material | Source and license declaration |
-| --- | --- |
-| FireRedAudio source | [FireRedTeam/FireRedAudio](https://github.com/FireRedTeam/FireRedAudio), [Apache-2.0 license](https://github.com/FireRedTeam/FireRedAudio/blob/main/LICENSE) |
-| FireRedAudio model release | [FireRedTeam/FireRedAudio on Hugging Face](https://huggingface.co/FireRedTeam/FireRedAudio), declared Apache-2.0 in the model card |
+The [FireRedAudio source repository](https://github.com/FireRedTeam/FireRedAudio)
+and [model card](https://huggingface.co/FireRedTeam/FireRedAudio) declare
+Apache 2.0. A copy of the license is in
+[FireRedAudio-Apache-2.0.txt](licenses/FireRedAudio-Apache-2.0.txt).
+The upstream project also publishes a
+[zero-shot voice-cloning usage statement](https://github.com/FireRedTeam/FireRedAudio#usage-disclaimer).
 
-For a redistributed codec bundle, record the precise upstream artifact and
-revision and include the [Apache 2.0 license text](https://www.apache.org/licenses/LICENSE-2.0)
-and any applicable upstream NOTICE and copyright attributions. Mark the
-graphs as ONNX exports. Review the upstream voice-cloning use statement
-before describing commercial use of the resulting bundle.
+For redistribution, identify the exact upstream codec artifact and
+revision, mark the graphs as ONNX exports, and include the applicable
+license texts, copyright notices and any required upstream NOTICE with
+the codec artifacts.
 
-FireRedAudio credits the Vocos inverse STFT implementation. The codec
-implementation used for export includes an MIT notice for that portion
-(Copyright (c) 2023 Charactr Inc.). Retain applicable upstream notices
-with the corresponding artifacts.
+The RedAE decoder uses the inverse STFT implementation from
+[Vocos](https://github.com/gemelo-ai/vocos). Its
+[MIT license and copyright notice](licenses/Vocos-MIT.txt) are included.
 
-LeanTTS's own source and trained weights require a separate license decision.
+These notices cover the identified third-party components. LeanTTS's own
+source and trained weights require a separate license decision.
