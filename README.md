@@ -1,10 +1,10 @@
 # LeanTTS
 
-**Generate Chinese and English speech in a reference voice, with streaming on CPU.**
+LeanTTS is a lightweight text-to-speech model for Mandarin Chinese and English. Give it a short voice recording and its transcript to read new text in a similar voice. It streams audio on a CPU, so playback can begin while the rest of the speech is still being generated.
 
 [简体中文](README_zh.md) · [Quickstart](#quickstart) · [Browser demo](#browser-demo) · [Documentation](#documentation)
 
-Give LeanTTS a short voice recording, its transcript, and the text you want spoken. LeanTTS generates 24 kHz mono audio and can send each segment as soon as it is ready.
+## Models
 
 | Model | When to use it |
 | --- | --- |
@@ -13,7 +13,7 @@ Give LeanTTS a short voice recording, its transcript, and the text you want spok
 
 ## Quickstart
 
-Use Python 3.10 or newer. Place a complete [ONNX model bundle](docs/model-bundle.md) in `./models/leantts`. Model files are provided separately from this repository. Both models use the same commands.
+Use Python 3.10 or newer and a complete [ONNX model bundle](docs/model-bundle.md). Model files are separate from this source repository. Place either bundle in `./models/leantts` to run the example.
 
 ```bash
 python -m pip install .
@@ -33,7 +33,7 @@ Open the local address printed in the terminal. Upload or record a voice sample,
 
 ## How it works
 
-LeanTTS uses the reference recording to guide the voice and generates speech a segment at a time. Each segment is ready for playback while the next one is being generated.
+LeanTTS uses the reference recording to guide the voice and generates 24 kHz mono audio one segment at a time.
 
 ![LeanTTS architecture, streaming generation, and attention mask from the paper](assets/architecture.png)
 

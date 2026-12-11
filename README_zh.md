@@ -1,10 +1,10 @@
 # LeanTTS
 
-**用一段参考录音合成中英文语音，支持在 CPU 上边生成边输出。**
+LeanTTS 是一个轻量级的中英文语音合成模型。给它一段参考录音和对应的文字，就能用相近的声音朗读新的文本。模型可在 CPU 上运行，语音可以边合成边播放。
 
 [English](README.md) · [快速开始](#快速开始) · [网页体验](#网页体验) · [文档](#文档)
 
-给 LeanTTS 一段录音、录音里说的内容，再输入你想合成的文本，就可以用相近的声音朗读。输出音频为 24 kHz 单声道。
+## 模型
 
 | 模型 | 适用场景 |
 | --- | --- |
@@ -13,7 +13,7 @@
 
 ## 快速开始
 
-需要 Python 3.10 或更新版本。模型文件单独提供，请将完整的 [ONNX 模型包](docs/model-bundle.md) 放到 `./models/leantts`。两个版本使用相同的命令。
+需要 Python 3.10 或更新版本以及完整的 [ONNX 模型包](docs/model-bundle.md)。模型文件与源码分开存放。运行下面的示例时，将任一版本的模型包放到 `./models/leantts`。
 
 ```bash
 python -m pip install .
@@ -33,7 +33,7 @@ python app.py --model ./models/leantts
 
 ## 工作原理
 
-LeanTTS 用参考录音确定声音特征，然后分段生成语音。当前一段可以开始播放时，模型会继续生成下一段。
+LeanTTS 用参考录音确定声音特征，然后分段生成 24 kHz 单声道语音。
 
 ![论文中的 LeanTTS 架构、流式生成流程和注意力示意图](assets/architecture.png)
 
