@@ -2,6 +2,8 @@
 
 [English](README.md)
 
+LeanTTS 自有源码采用 [Apache 2.0](LICENSE)。另见[模型权重许可](MODEL_LICENSE.md)和[第三方许可声明](THIRD_PARTY_NOTICES.md)。
+
 以纯汉字版模型为基础的独立推理仓库。输入参考音频、参考转写和目标文本，即可在 CPU 上用 ONNX Runtime 合成中英文语音，输出 24 kHz 单声道音频。
 
 ## 仓库结构

@@ -2,6 +2,8 @@
 
 [中文](README_zh.md)
 
+LeanTTS source uses [Apache 2.0](LICENSE). See [model weight licensing](MODEL_LICENSE.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
+
 Zero-shot text-to-speech in Chinese and English using the Hanzi LeanTTS model. The inference package runs on CPU with ONNX Runtime and can stream 24 kHz mono PCM. It takes a voice reference, its transcript, and the text to synthesize.
 
 | Interface | What it does |

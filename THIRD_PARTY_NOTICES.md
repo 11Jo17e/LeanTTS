@@ -39,5 +39,5 @@ The RedAE decoder uses the inverse STFT implementation from
 [Vocos](https://github.com/gemelo-ai/vocos). Its
 [MIT license and copyright notice](licenses/Vocos-MIT.txt) are included.
 
-These notices cover the identified third-party components. LeanTTS's own
-source and trained weights require a separate license decision.
+LeanTTS-authored source is licensed under [Apache 2.0](LICENSE). The
+license scope for pretrained weights is described in [MODEL_LICENSE.md](MODEL_LICENSE.md).
