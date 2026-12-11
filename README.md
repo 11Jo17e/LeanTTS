@@ -29,7 +29,7 @@ python -m pip install ".[demo]"
 python app.py --model ./models/leantts
 ```
 
-Open the local address printed in the terminal. Upload or record a voice sample, enter its transcript, then type the text you want to hear.
+Open the local address printed in the terminal. Upload or record a voice sample, enter its transcript, then type the text you want to hear. Audio plays as it is generated, and the page shows the wait for the first sound.
 
 ## How it works
 

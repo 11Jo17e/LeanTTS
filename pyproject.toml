@@ -19,7 +19,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-demo = ["gradio>=6.17.3,<7"]
+demo = ["fastapi>=0.115.3,<1", "python-multipart>=0.0.22,<1", "uvicorn>=0.30,<1"]
 training = ["torch>=2.7,<3", "einops>=0.8,<1", "PyYAML>=6,<7"]
 export = ["onnx>=1.16,<2"]
 
@@ -35,6 +35,7 @@ lean-tts-dmd = "lean_tts_onnx.training.pipeline:main"
 include = ["lean_tts_onnx*"]
 
 [tool.setuptools.package-data]
+"lean_tts_onnx" = ["demo.html"]
 "lean_tts_onnx.torch_model" = ["vocab.txt"]
 
 [tool.setuptools.data-files]

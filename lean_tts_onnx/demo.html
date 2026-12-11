@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LeanTTS</title>
+  <style>
+    :root { color-scheme: light; font: 16px/1.45 system-ui, sans-serif; color: #182a30; background: #f4f7f5; }
+    body { margin: 0; }
+    main { max-width: 54rem; margin: auto; padding: 2.5rem 1rem; }
+    h1 { margin: 0 0 .2rem; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.04em; }
+    h2 { margin: 0 0 .8rem; font-size: 1.1rem; }
+    p { margin: 0 0 1.25rem; color: #495b62; }
+    form, section { margin-bottom: 1rem; padding: 1.25rem; background: #fff; border: 1px solid #d4e1dc; border-radius: .8rem; }
+    label { display: block; margin: .8rem 0 .35rem; font-weight: 600; }
+    input, textarea, button { font: inherit; }
+    textarea, input[type="number"] { box-sizing: border-box; padding: .55rem .65rem; border: 1px solid #a9bcb4; border-radius: .4rem; }
+    textarea { width: 100%; resize: vertical; }
+    input[type="number"] { max-width: 10rem; }
+    button { padding: .55rem .85rem; border: 1px solid #b1c3bb; border-radius: .4rem; color: #21433c; background: #fff; cursor: pointer; }
+    button[type="submit"] { background: #17614e; color: #fff; border-color: #17614e; }
+    button:disabled { opacity: .55; cursor: default; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+    .actions { margin-top: 1rem; }
+    .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    audio { display: block; width: 100%; margin-top: .65rem; }
+    .metric { margin: 0 0 .4rem; color: #17614e; font-weight: 650; }
+    output { margin-left: .5rem; font-variant-numeric: tabular-nums; }
+    #status { min-height: 1.45em; margin: 0; }
+    [hidden] { display: none !important; }
+    @media (max-width: 38rem) { .columns { grid-template-columns: 1fr; gap: 0; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>LeanTTS</h1>
+  <p>Generate Chinese or English speech in a reference voice and listen as it is synthesized.</p>
+  <form id="synthesis">
+    <label for="upload">Reference audio</label>
+    <div class="row">
+      <input id="upload" type="file" accept="audio/*">
+      <button id="record" type="button">Record microphone</button>
+    </div>
+    <audio id="reference-preview" controls hidden></audio>
+    <div class="columns">
+      <div>
+        <label for="reference-text">Reference transcript</label>
+        <textarea id="reference-text" rows="4" required placeholder="Enter exactly what is spoken in the recording."></textarea>
+      </div>
+      <div>
+        <label for="target-text">Text to synthesize</label>
+        <textarea id="target-text" rows="4" required placeholder="Type what you want to hear."></textarea>
+      </div>
+    </div>
+    <label for="seconds">Duration in seconds <small>(optional)</small></label>
+    <input id="seconds" type="number" min="0.01" max="30.72" step="0.01" placeholder="Automatic">
+    <div class="row actions">
+      <button id="generate" type="submit">Generate and play</button>
+      <button id="stop" type="button" disabled>Stop</button>
+    </div>
+  </form>
+  <section aria-labelledby="playback-heading">
+    <h2 id="playback-heading">Playback</h2>
+    <p class="metric">Time to first audio <output id="first-audio">—</output></p>
+    <p id="status" role="status">Waiting for a request.</p>
+    <audio id="replay" controls hidden></audio>
+  </section>
+</main>
+<script>
+  const get = id => document.getElementById(id);
+  const upload = get("upload");
+  const record = get("record");
+  const generate = get("generate");
+  const stop = get("stop");
+  const firstAudio = get("first-audio");
+  const status = get("status");
+  const preview = get("reference-preview");
+  const replay = get("replay");
+  const audioSources = new Set();
+  let context;
+  let micRecorder;
+  let recordedAudio;
+  let request;
+
+  function setAudio(element, blob) {
+    if (element.src) URL.revokeObjectURL(element.src);
+    element.hidden = !blob;
+    if (blob) element.src = URL.createObjectURL(blob);
+    else element.removeAttribute("src");
+  }
+
+  upload.addEventListener("change", () => {
+    recordedAudio = undefined;
+    setAudio(preview, upload.files[0]);
+  });
+
+  record.addEventListener("click", async () => {
+    if (micRecorder?.state === "recording") {
+      micRecorder.stop();
+      return;
+    }
+    record.disabled = true;
+    try {
+      const microphone = await navigator.mediaDevices.getUserMedia({audio: true});
+      try {
+        micRecorder = new MediaRecorder(microphone);
+        const parts = [];
+        micRecorder.ondataavailable = event => parts.push(event.data);
+        micRecorder.onstop = () => {
+          microphone.getTracks().forEach(track => track.stop());
+          recordedAudio = new Blob(parts, {type: micRecorder.mimeType});
+          upload.value = "";
+          upload.disabled = false;
+          generate.disabled = false;
+          record.textContent = "Record microphone";
+          setAudio(preview, recordedAudio);
+          status.textContent = "Reference recorded.";
+        };
+        micRecorder.start();
+        upload.disabled = true;
+        generate.disabled = true;
+        record.textContent = "Stop recording";
+        status.textContent = "Recording reference audio…";
+      } catch (error) {
+        microphone.getTracks().forEach(track => track.stop());
+        throw error;
+      }
+    } catch (error) {
+      status.textContent = "Could not record audio. Check microphone permission or upload a recording.";
+    } finally {
+      record.disabled = false;
+    }
+  });
+
+  function wavFile(chunks, rate) {
+    const size = chunks.reduce((total, chunk) => total + chunk.byteLength, 0);
+    const header = new ArrayBuffer(44);
+    const view = new DataView(header);
+    for (const [offset, value] of [[0, "RIFF"], [8, "WAVE"], [12, "fmt "], [36, "data"]]) {
+      for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i));
+    }
+    view.setUint32(4, 36 + size, true);
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, rate, true);
+    view.setUint32(28, rate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    view.setUint32(40, size, true);
+    return new Blob([header, ...chunks], {type: "audio/wav"});
+  }
+
+  async function referenceFile() {
+    if (!recordedAudio) return upload.files[0];
+    const decoded = await context.decodeAudioData(await recordedAudio.arrayBuffer());
+    const channels = Array.from({length: decoded.numberOfChannels}, (_, i) => decoded.getChannelData(i));
+    const pcm = new DataView(new ArrayBuffer(decoded.length * 2));
+    for (let i = 0; i < decoded.length; i++) {
+      const sample = channels.reduce((sum, channel) => sum + channel[i], 0) / channels.length;
+      pcm.setInt16(i * 2, Math.round(Math.max(-1, Math.min(sample, 32767 / 32768)) * 32768), true);
+    }
+    return wavFile([pcm.buffer], decoded.sampleRate);
+  }
+
+  function stopPlayback() {
+    for (const source of audioSources) {
+      source.onended = null;
+      source.stop();
+      source.disconnect();
+    }
+    audioSources.clear();
+  }
+
+  stop.addEventListener("click", () => {
+    if (request) request.abort();
+    stopPlayback();
+    stop.disabled = true;
+    status.textContent = "Stopped.";
+  });
+
+  get("synthesis").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!recordedAudio && !upload.files.length) {
+      status.textContent = "Upload or record a reference clip.";
+      return;
+    }
+    const started = performance.now();
+    const controller = new AbortController();
+    request = controller;
+    stopPlayback();
+    setAudio(replay, null);
+    preview.pause();
+    firstAudio.textContent = "—";
+    status.textContent = "Waiting for the first audio segment…";
+    generate.disabled = true;
+    upload.disabled = true;
+    record.disabled = true;
+    stop.disabled = false;
+    let nextPlaybackTime = 0;
+    const chunks = [];
+    let finished = false;
+    try {
+      context ??= new AudioContext();
+      await context.resume();
+      const audio = await referenceFile();
+      const form = new FormData();
+      form.append("reference_audio", audio, audio.name || "reference.wav");
+      form.append("reference_text", get("reference-text").value);
+      form.append("target_text", get("target-text").value);
+      if (get("seconds").value) form.append("seconds", get("seconds").value);
+      const response = await fetch("/synthesize", {method: "POST", body: form, signal: controller.signal});
+      if (!response.ok) {
+        const {detail} = await response.json();
+        throw new Error(typeof detail === "string" ? detail : "Check the synthesis inputs.");
+      }
+      const rate = Number(response.headers.get("X-Sample-Rate"));
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let pending = "";
+      while (true) {
+        const {value, done} = await reader.read();
+        if (done) break;
+        pending += value;
+        const lines = pending.split("\n");
+        pending = lines.pop();
+        for (const line of lines) {
+          const message = JSON.parse(line);
+          if (message.error) throw new Error(message.error);
+          if (message.done) {
+            finished = true;
+            continue;
+          }
+          const pcm = Uint8Array.from(atob(message.pcm), byte => byte.charCodeAt(0));
+          const view = new DataView(pcm.buffer);
+          const buffer = context.createBuffer(1, pcm.byteLength / 2, rate);
+          const samples = buffer.getChannelData(0);
+          for (let i = 0; i < samples.length; i++) samples[i] = view.getInt16(i * 2, true) / 32768;
+          const source = context.createBufferSource();
+          source.buffer = buffer;
+          source.connect(context.destination);
+          const now = context.currentTime;
+          const start = Math.max(now + 0.015, nextPlaybackTime);
+          audioSources.add(source);
+          source.onended = () => {
+            source.disconnect();
+            audioSources.delete(source);
+            if (finished && !audioSources.size && !controller.signal.aborted) {
+              status.textContent = "Playback complete.";
+              stop.disabled = true;
+            }
+          };
+          source.start(start);
+          nextPlaybackTime = start + buffer.duration;
+          if (!chunks.length) {
+            const waiting = performance.now() - started + (start - now) * 1000;
+            firstAudio.textContent = `${Math.round(waiting)} ms`;
+            status.textContent = "Playing audio as it arrives…";
+          }
+          chunks.push(pcm);
+        }
+      }
+      if (!finished || !chunks.length) throw new Error("The audio stream ended early.");
+      setAudio(replay, wavFile(chunks, rate));
+      status.textContent = audioSources.size ? "Generation complete. Playing the remaining audio…" : "Playback complete.";
+    } catch (error) {
+      stopPlayback();
+      if (!controller.signal.aborted) {
+        controller.abort();
+        status.textContent = error.message || "Audio playback failed.";
+      }
+    } finally {
+      request = undefined;
+      generate.disabled = false;
+      upload.disabled = false;
+      record.disabled = false;
+      stop.disabled = !audioSources.size;
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,44 +1,78 @@
-"""Local browser demo for the LeanTTS runtime."""
+"""Local browser demo that streams PCM from LeanTTS."""
 import argparse
+import asyncio
+from base64 import b64encode
+from io import BytesIO
+import json
+import logging
 from pathlib import Path
 
 from .runtime import LeanTTS
 
+MAX_UPLOAD_BYTES = 32 * 1024 * 1024
 
-def create_demo(model, gr):
+
+def create_demo(model):
     import numpy as np
+    from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+    from fastapi.responses import HTMLResponse, StreamingResponse
+    from starlette.concurrency import run_in_threadpool
 
-    def synthesize(reference_audio, reference_text, target_text, seconds):
-        if reference_audio is None:
-            raise gr.Error("Upload or record a reference clip.")
-        if not (reference_text or "").strip() or not (target_text or "").strip():
-            raise gr.Error("Enter the reference transcript and target text.")
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    html = Path(__file__).with_name("demo.html").read_text(encoding="utf-8")
+    inference_lock = asyncio.Lock()
+
+    @app.get("/", response_class=HTMLResponse)
+    async def index():
+        return html
+
+    @app.post("/synthesize")
+    async def synthesize(
+        reference_audio: UploadFile = File(...),
+        reference_text: str = Form(...),
+        target_text: str = Form(...),
+        seconds: float | None = Form(None),
+    ):
+        if not reference_text.strip() or not target_text.strip():
+            raise HTTPException(422, "Enter both the reference transcript and the text to synthesize.")
         try:
-            chunks = model.stream(reference_audio, reference_text, target_text, seconds=seconds)
-            pcm = np.concatenate(list(chunks))
-        except (OSError, ValueError, RuntimeError) as error:
-            raise gr.Error(str(error)) from error
-        if not np.isfinite(pcm).all():
-            raise gr.Error("Inference returned invalid audio.")
-        samples = np.round(np.clip(pcm, -1.0, 32767 / 32768) * 32768).astype(np.int16)
-        return model.sample_rate, samples
+            audio = await reference_audio.read(MAX_UPLOAD_BYTES + 1)
+        finally:
+            await reference_audio.close()
+        if not audio:
+            raise HTTPException(422, "Choose a reference recording.")
+        if len(audio) > MAX_UPLOAD_BYTES:
+            raise HTTPException(413, "Choose a reference recording smaller than 32 MiB.")
 
-    with gr.Blocks(title="LeanTTS", analytics_enabled=False) as demo:
-        gr.Markdown("# LeanTTS")
-        with gr.Row():
-            with gr.Column():
-                reference_audio = gr.Audio(sources=["upload", "microphone"], type="filepath",
-                                           label="Reference audio")
-                reference_text = gr.Textbox(label="Reference transcript", lines=3)
-            with gr.Column():
-                target_text = gr.Textbox(label="Text to synthesize", lines=5)
-                seconds = gr.Number(label="Target duration in seconds", value=None, minimum=0.01,
-                                    info="Leave blank to estimate from the reference.")
-                generate = gr.Button("Generate speech", variant="primary")
-        audio = gr.Audio(label="Generated speech", format="wav", interactive=False)
-        generate.click(synthesize, [reference_audio, reference_text, target_text, seconds], audio,
-                       api_name="synthesize", concurrency_limit=1)
-    return demo
+        async def stream():
+            async with inference_lock:
+                chunks = model.stream(BytesIO(audio), reference_text, target_text, seconds=seconds)
+                try:
+                    while (pcm := await run_in_threadpool(next, chunks, None)) is not None:
+                        if not np.isfinite(pcm).all():
+                            raise RuntimeError("The model returned invalid audio.")
+                        pcm = np.round(np.clip(pcm, -1.0, 32767 / 32768) * 32768).astype("<i2")
+                        yield json.dumps({"pcm": b64encode(pcm.tobytes()).decode("ascii")}) + "\n"
+                    yield '{"done":true}\n'
+                except ValueError as error:
+                    yield json.dumps({"error": str(error)}) + "\n"
+                except Exception:
+                    logging.getLogger(__name__).exception("LeanTTS demo synthesis failed")
+                    yield '{"error":"Synthesis failed. Check that the reference is a supported audio file."}\n'
+                finally:
+                    chunks.close()
+
+        return StreamingResponse(
+            stream(),
+            media_type="application/x-ndjson",
+            headers={
+                "Cache-Control": "no-store",
+                "X-Accel-Buffering": "no",
+                "X-Sample-Rate": str(model.sample_rate),
+            },
+        )
+
+    return app
 
 
 def main():
@@ -49,11 +83,13 @@ def main():
     args = parser.parse_args()
 
     try:
-        import gradio as gr
+        import fastapi
+        import python_multipart
+        import uvicorn
     except ImportError as error:
         parser.exit(1, f"Install the demo extra with python -m pip install '.[demo]' ({error}).\n")
     model = LeanTTS(args.model, threads=args.threads)
-    create_demo(model, gr).queue().launch(server_name="127.0.0.1", server_port=args.port, share=False)
+    uvicorn.run(create_demo(model), host="127.0.0.1", port=args.port)
 
 
 if __name__ == "__main__":
