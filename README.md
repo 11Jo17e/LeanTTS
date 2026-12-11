@@ -1,8 +1,8 @@
-# Lean TTS ONNX
+# LeanTTS
 
 [中文](README_zh.md)
 
-Zero-shot text-to-speech in Chinese and English using the Hanzi Lean TTS model. The inference package runs on CPU with ONNX Runtime and can stream 24 kHz mono PCM. It takes a voice reference, its transcript, and the text to synthesize.
+Zero-shot text-to-speech in Chinese and English using the Hanzi LeanTTS model. The inference package runs on CPU with ONNX Runtime and can stream 24 kHz mono PCM. It takes a voice reference, its transcript, and the text to synthesize.
 
 | Interface | What it does |
 | --- | --- |
@@ -110,3 +110,25 @@ bash export_onnx.sh ./checkpoints/dmd_002000.pt \
 ```
 
 Model weights and the matching codec are separate from the Python package. See [model bundle layout](docs/model-bundle.md).
+
+## Benchmarks and release checks
+
+- [CPU RTF and TTFA benchmark](docs/benchmark.md) and [request manifest example](examples/benchmark_manifest.jsonl).
+- [Numerical validation after ONNX export](docs/onnx-validation.md).
+- [Third-party notices](THIRD_PARTY_NOTICES.md), including RedAE.
+
+Run the lightweight checks with `python -m unittest discover -s tests`.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[Reference audio] --> B[RedAE encoder]
+    C[Reference transcript and target text] --> D[Hanzi tokenizer and text encoder]
+    B --> E[Streaming flow generator]
+    D --> E
+    E -->|8 initial frames, then 32 frames per block| F[RedAE decoder]
+    F --> G[24 kHz PCM stream]
+```
+
+[Mermaid source](assets/architecture.mmd)

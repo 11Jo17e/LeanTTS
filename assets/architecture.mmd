@@ -1,0 +1,7 @@
+flowchart LR
+    A[Reference audio] --> B[RedAE encoder]
+    C[Reference transcript and target text] --> D[Hanzi tokenizer and text encoder]
+    B --> E[Streaming flow generator]
+    D --> E
+    E -->|8 initial frames, then 32 frames per block| F[RedAE decoder]
+    F --> G[24 kHz PCM stream]

@@ -1,4 +1,4 @@
-# Lean TTS ONNX
+# LeanTTS
 
 [English](README.md)
 
@@ -65,3 +65,12 @@ python infer_torch.py --checkpoint ./checkpoints/step_800000.pt \
 - [数据准备](docs/data.md)说明音频清单、RedAE latent 分片、索引和归一化文件。
 - [训练和蒸馏](docs/training.md)给出基础训练、恢复、两段 warm-start、DMD 和续训命令。
 - [ONNX 导出](README.md#export)和[模型包布局](docs/model-bundle.md)说明如何发布推理权重。
+
+## 效率复现与发布验证
+
+- [CPU RTF 和 TTFA 测速](docs/benchmark.md)及[请求清单示例](examples/benchmark_manifest.jsonl)。
+- [ONNX 导出后的数值校验](docs/onnx-validation.md)。
+- [模型架构](assets/architecture.mmd)（Mermaid 源文件）。
+- [第三方声明](THIRD_PARTY_NOTICES.md)，含 RedAE 来源和许可证。
+
+运行 `python -m unittest discover -s tests` 执行轻量测试。
