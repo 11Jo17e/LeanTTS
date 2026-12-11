@@ -6,6 +6,7 @@ from io import BytesIO
 import json
 import logging
 from pathlib import Path
+from time import perf_counter
 
 from .runtime import LeanTTS
 
@@ -75,6 +76,24 @@ def create_demo(model):
     return app
 
 
+def warm_up(model):
+    import jieba
+    import numpy as np
+    import soundfile as sf
+
+    jieba.initialize()
+
+    # A synthetic clip exercises the reference encoder without bundling voice data.
+    rate = model.sample_rate
+    times = np.arange(2 * rate, dtype=np.float32) / rate
+    reference = 0.08 * np.sin(2 * np.pi * 220 * times)
+    wav = BytesIO()
+    sf.write(wav, reference, rate, format="WAV")
+    wav.seek(0)
+    for _ in model.stream(wav, "A short reference.", "This is a warm-up.", seconds=1.6):
+        pass
+
+
 def main():
     parser = argparse.ArgumentParser(prog="lean-tts-demo")
     parser.add_argument("--model", required=True, type=Path, help="Path to a complete model bundle")
@@ -89,6 +108,10 @@ def main():
     except ImportError as error:
         parser.exit(1, f"Install the demo extra with python -m pip install '.[demo]' ({error}).\n")
     model = LeanTTS(args.model, threads=args.threads)
+    print("Preparing LeanTTS for the first request...", flush=True)
+    started = perf_counter()
+    warm_up(model)
+    print(f"Warm-up finished in {perf_counter() - started:.2f} s.", flush=True)
     uvicorn.run(create_demo(model), host="127.0.0.1", port=args.port)
 
 
