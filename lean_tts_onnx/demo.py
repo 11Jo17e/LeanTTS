@@ -105,6 +105,7 @@ def create_demo(model, transcribe=None):
         reference_id: str | None = Form(None),
         reference_audio: UploadFile | None = File(None),
     ):
+        requested_at = perf_counter()
         if not reference_text.strip() or not target_text.strip():
             raise HTTPException(422, "Enter both the reference transcript and the text to synthesize.")
         audio = await read_reference(reference_audio) if reference_audio is not None else None
@@ -117,17 +118,29 @@ def create_demo(model, transcribe=None):
                 chunks = None
                 try:
                     prepared = reference
+                    registration_ms = 0.0
                     if prepared is None:
+                        started = perf_counter()
                         prepared = await run_in_threadpool(model.prepare_reference, BytesIO(audio))
+                        registration_ms = (perf_counter() - started) * 1000
                     chunks = model.stream_prepared(
                         prepared, normalize_chinese_punctuation(reference_text),
                         normalize_chinese_punctuation(target_text), seconds=seconds, chinese_punctuation=True,
                     )
+                    first = True
                     while (pcm := await run_in_threadpool(next, chunks, None)) is not None:
                         if not np.isfinite(pcm).all():
                             raise RuntimeError("The model returned invalid audio.")
                         pcm = np.round(np.clip(pcm, -1.0, 32767 / 32768) * 32768).astype("<i2")
-                        yield json.dumps({"pcm": b64encode(pcm.tobytes()).decode("ascii")}) + "\n"
+                        event = {"pcm": b64encode(pcm.tobytes()).decode("ascii")}
+                        if first:
+                            event["timing"] = {
+                                "cache_hit": reference is not None,
+                                "registration_ms": registration_ms,
+                                "server_pcm_ms": (perf_counter() - requested_at) * 1000 - registration_ms,
+                            }
+                            first = False
+                        yield json.dumps(event) + "\n"
                     yield '{"done":true}\n'
                 except ValueError as error:
                     yield json.dumps({"error": str(error)}) + "\n"

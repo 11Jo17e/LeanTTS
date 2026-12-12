@@ -59,6 +59,11 @@
     .playback .help { color: #c3d9cc; }
     #waveform { display: block; width: 100%; height: 4.4rem; margin: .9rem 0; border-block: 1px solid #37534c; }
     #status, #transcript-status { min-height: 1.5em; }
+    .reference-state { margin-top: .55rem; color: var(--muted); font-size: .875rem; font-weight: 650; }
+    .reference-state[data-ready="true"] { color: var(--accent); }
+    .timing { margin: .7rem 0 0; color: #e2f3e7; font-size: .875rem; }
+    .timing div { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; padding: .24rem 0; }
+    .timing dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 650; }
     #status { color: #dcf0e1; font-size: .92rem; }
     [hidden] { display: none !important; }
     @media (max-width: 47rem) { .workbench { grid-template-columns: minmax(0, 1fr); } }
@@ -82,6 +87,7 @@
           <button id="record" type="button">Record microphone</button>
         </div>
         <audio id="reference-preview" controls hidden></audio>
+        <p id="reference-state" class="reference-state" role="status">Reference not registered</p>
         <div id="transcript-options" class="row choices" hidden>
           <label for="transcript-mode">Transcript mode</label>
           <select id="transcript-mode">
@@ -115,6 +121,13 @@
       <p id="first-audio-label" class="metric-label">Time to first audio</p>
       <output id="first-audio" aria-labelledby="first-audio-label">—</output>
       <p class="help">From clicking Generate to the first segment playing.</p>
+      <dl id="first-audio-details" class="timing" hidden>
+        <div><dt>Reference cache</dt><dd id="cache-timing"></dd></div>
+        <div><dt>Waiting for reference</dt><dd id="registration-timing"></dd></div>
+        <div><dt>Server to first PCM</dt><dd id="server-timing"></dd></div>
+        <div><dt>Receive to playback</dt><dd id="playback-timing"></dd></div>
+        <div><dt>Browser setup and transfer</dt><dd id="transfer-timing"></dd></div>
+      </dl>
       <canvas id="waveform" width="450" height="74" aria-label="Generated waveform" role="img"></canvas>
       <p id="status" role="status">Waiting for a request.</p>
       <audio id="replay" controls aria-label="Replay generated speech" hidden></audio>
@@ -128,6 +141,8 @@
   const generate = get("generate");
   const stop = get("stop");
   const firstAudio = get("first-audio");
+  const firstAudioDetails = get("first-audio-details");
+  const referenceState = get("reference-state");
   const status = get("status");
   const preview = get("reference-preview");
   const replay = get("replay");
@@ -201,12 +216,18 @@
   let referencePreparation;
   let transcriptRevision = 0;
 
+  function referenceStatus(message, ready = false) {
+    referenceState.textContent = message;
+    referenceState.dataset.ready = String(ready);
+  }
+
   async function prepareReference(wantTranscript) {
     if (!recordedAudio && !upload.files.length) return;
     if (transcriptionRequest) transcriptionRequest.abort();
     const controller = new AbortController();
     const revision = transcriptRevision;
     transcriptionRequest = controller;
+    if (!referenceId) referenceStatus("Registering reference…");
     transcribe.disabled = true;
     transcriptStatus.hidden = false;
     transcriptStatus.textContent = wantTranscript
@@ -222,6 +243,7 @@
       if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "Reference preparation failed.");
       if (controller.signal.aborted) return;
       referenceId = result.reference_id;
+      referenceStatus("Reference registered", true);
       if (wantTranscript && transcriptMode.value === "auto" && revision === transcriptRevision) {
         if (result.text) transcript.value = result.text;
         transcriptStatus.textContent = result.warning || "Reference ready. You can edit the Whisper transcript.";
@@ -229,7 +251,10 @@
         transcriptStatus.textContent = "Reference encoded. Enter or edit the transcript below.";
       }
     } catch (error) {
-      if (!controller.signal.aborted) transcriptStatus.textContent = error.message;
+      if (!controller.signal.aborted) {
+        transcriptStatus.textContent = error.message;
+        if (!referenceId) referenceStatus("Reference registration failed");
+      }
     } finally {
       if (transcriptionRequest === controller) {
         transcriptionRequest = undefined;
@@ -244,6 +269,7 @@
 
   function referenceChanged() {
     referenceId = undefined;
+    referenceStatus("Reference not registered");
     if (transcriptionRequest) transcriptionRequest.abort();
     if (hasWhisper && transcriptMode.value === "auto") transcript.value = "";
     transcriptRevision++;
@@ -366,6 +392,7 @@
     setAudio(replay, null);
     preview.pause();
     firstAudio.textContent = "—";
+    firstAudioDetails.hidden = true;
     waveformLevels.length = 0;
     drawWaveform();
     status.textContent = "Waiting for the first audio segment…";
@@ -376,9 +403,13 @@
     let nextPlaybackTime = 0;
     const chunks = [];
     let finished = false;
+    let referenceWait = 0;
+    let expiredReference = false;
     try {
       await prepareAudio();
+      let referenceWaitStarted = performance.now();
       await referencePreparation;
+      referenceWait += performance.now() - referenceWaitStarted;
       const form = new FormData();
       form.append("reference_text", transcript.value);
       form.append("target_text", get("target-text").value);
@@ -389,8 +420,11 @@
         form.append("reference_id", referenceId);
         response = await submit();
         if (response.status === 410) {
+          expiredReference = true;
           referenceId = undefined;
+          referenceWaitStarted = performance.now();
           await prepareReference(false);
+          referenceWait += performance.now() - referenceWaitStarted;
           if (referenceId) {
             form.set("reference_id", referenceId);
             response = await submit();
@@ -417,6 +451,7 @@
         const lines = pending.split("\n");
         pending = lines.pop();
         for (const line of lines) {
+          const arrived = performance.now();
           const message = JSON.parse(line);
           if (message.error) throw new Error(message.error);
           if (message.done) {
@@ -445,8 +480,22 @@
           source.start(start);
           nextPlaybackTime = start + buffer.duration;
           if (!chunks.length) {
-            const waiting = performance.now() - started + (start - now) * 1000;
+            const playbackAt = performance.now() + (start - now) * 1000;
+            const waiting = playbackAt - started;
             firstAudio.textContent = `${Math.round(waiting)} ms`;
+            if (message.timing) {
+              const {cache_hit, registration_ms, server_pcm_ms} = message.timing;
+              const register = referenceWait + registration_ms;
+              const playback = playbackAt - arrived;
+              const transfer = Math.max(0, waiting - register - server_pcm_ms - playback);
+              const ms = value => `${Math.round(value)} ms`;
+              get("cache-timing").textContent = expiredReference ? "Expired · refreshed" : cache_hit ? "Hit" : "Miss · encoded now";
+              get("registration-timing").textContent = ms(register);
+              get("server-timing").textContent = ms(server_pcm_ms);
+              get("playback-timing").textContent = ms(playback);
+              get("transfer-timing").textContent = ms(transfer);
+              firstAudioDetails.hidden = false;
+            }
             status.textContent = "Playing audio as it arrives…";
           }
           chunks.push(pcm);
