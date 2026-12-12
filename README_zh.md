@@ -33,6 +33,8 @@ python app.py --model ./models/leantts
 
 需要自动转写时，安装 `".[demo,asr]"`，启动时加上 `--whisper-model ./models/whisper-base`，并在该目录准备本地 Transformers Whisper 模型。转写结果可以修改，也可以切换为手动输入。
 
+选择参考录音后，Demo 会提前编码音色。在同一页面使用同一段参考录音生成多句时，会复用编码。Demo 合成中文时会统一标点，将问号和感叹号改为中文句号，并保留小数点。
+
 ## 工作原理
 
 LeanTTS 用参考录音确定声音特征，然后分段生成 24 kHz 单声道语音。

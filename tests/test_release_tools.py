@@ -8,12 +8,19 @@ import numpy as np
 
 from cpuRTF_benchmark import read_requests, summarize
 from lean_tts_onnx.runtime import _chunk_ids
+from lean_tts_onnx.tokenizer import normalize_chinese_punctuation, tokenize
 
 
 compare = runpy.run_path(str(Path(__file__).resolve().parents[1] / "onnx/validate.py"))["compare"]
 
 
 class ReleaseToolTests(unittest.TestCase):
+    def test_demo_chinese_punctuation_preserves_decimals_and_english(self):
+        self.assertEqual(normalize_chinese_punctuation("温度 3.14,真的么！？"), "温度 3.14，真的么。")
+        self.assertEqual(normalize_chinese_punctuation("Hello, really?!"), "Hello, really?!")
+        self.assertIn("，", tokenize("你好，继续。", chinese_punctuation=True))
+        self.assertIn(",", tokenize("你好，继续。"))
+
     def test_benchmark_manifest_resolves_paths_and_requires_unique_ids(self):
         with tempfile.TemporaryDirectory() as temporary:
             manifest = Path(temporary) / "requests.jsonl"

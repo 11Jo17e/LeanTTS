@@ -197,32 +197,39 @@
     prepareAudio().catch(() => {});
   }
 
-  function cancelTranscription() {
-    if (transcriptionRequest) transcriptionRequest.abort();
-    transcriptionRequest = undefined;
-    transcribe.disabled = !recordedAudio && !upload.files.length;
-  }
+  let referenceId;
+  let referencePreparation;
+  let transcriptRevision = 0;
 
-  async function transcribeReference() {
-    cancelTranscription();
-    if (!hasWhisper || transcriptMode.value !== "auto" || (!recordedAudio && !upload.files.length)) return;
+  async function prepareReference(wantTranscript) {
+    if (!recordedAudio && !upload.files.length) return;
+    if (transcriptionRequest) transcriptionRequest.abort();
     const controller = new AbortController();
+    const revision = transcriptRevision;
     transcriptionRequest = controller;
     transcribe.disabled = true;
-    transcriptStatus.textContent = "Transcribing the reference recording…";
+    transcriptStatus.hidden = false;
+    transcriptStatus.textContent = wantTranscript
+      ? "Encoding and transcribing the reference…" : "Encoding the reference…";
     try {
       const audio = await referenceFile();
       const data = new FormData();
       data.append("reference_audio", audio, audio.name || "reference.wav");
-      const response = await fetch("/transcribe", {method: "POST", body: data, signal: controller.signal});
+      data.append("auto_transcribe", String(wantTranscript));
+      if (referenceId) data.append("reference_id", referenceId);
+      const response = await fetch("/reference", {method: "POST", body: data, signal: controller.signal});
       const result = await response.json();
-      if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "Whisper could not transcribe this recording.");
-      if (!controller.signal.aborted) {
-        transcript.value = result.text;
-        transcriptStatus.textContent = "Whisper transcript ready. Edit it if needed.";
+      if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "Reference preparation failed.");
+      if (controller.signal.aborted) return;
+      referenceId = result.reference_id;
+      if (wantTranscript && transcriptMode.value === "auto" && revision === transcriptRevision) {
+        if (result.text) transcript.value = result.text;
+        transcriptStatus.textContent = result.warning || "Reference ready. You can edit the Whisper transcript.";
+      } else {
+        transcriptStatus.textContent = "Reference encoded. Enter or edit the transcript below.";
       }
     } catch (error) {
-      if (!controller.signal.aborted) transcriptStatus.textContent = error.message || "Enter the transcript manually.";
+      if (!controller.signal.aborted) transcriptStatus.textContent = error.message;
     } finally {
       if (transcriptionRequest === controller) {
         transcriptionRequest = undefined;
@@ -231,28 +238,25 @@
     }
   }
 
+  function prepareCurrentReference() {
+    referencePreparation = prepareReference(hasWhisper && transcriptMode.value === "auto");
+  }
+
   function referenceChanged() {
-    if (hasWhisper && transcriptMode.value === "auto") {
-      transcript.value = "";
-      transcribeReference();
-    }
+    referenceId = undefined;
+    if (transcriptionRequest) transcriptionRequest.abort();
+    if (hasWhisper && transcriptMode.value === "auto") transcript.value = "";
+    transcriptRevision++;
+    prepareCurrentReference();
   }
 
   transcriptMode.addEventListener("change", () => {
     transcribe.hidden = transcriptMode.value !== "auto";
-    if (transcriptMode.value === "auto") transcribeReference();
-    else {
-      cancelTranscription();
-      transcriptStatus.textContent = "Enter or edit the transcript below.";
-    }
+    if (transcriptMode.value === "auto") prepareCurrentReference();
+    else transcriptStatus.textContent = "Enter or edit the transcript below.";
   });
-  transcribe.addEventListener("click", transcribeReference);
-  transcript.addEventListener("input", () => {
-    if (transcriptionRequest) {
-      cancelTranscription();
-      transcriptStatus.textContent = "Using your edited transcript.";
-    }
-  });
+  transcribe.addEventListener("click", prepareCurrentReference);
+  transcript.addEventListener("input", () => { transcriptRevision++; });
 
   upload.addEventListener("click", primeAudio);
   upload.addEventListener("change", () => {
@@ -374,13 +378,31 @@
     let finished = false;
     try {
       await prepareAudio();
-      const audio = await referenceFile();
+      await referencePreparation;
       const form = new FormData();
-      form.append("reference_audio", audio, audio.name || "reference.wav");
-      form.append("reference_text", get("reference-text").value);
+      form.append("reference_text", transcript.value);
       form.append("target_text", get("target-text").value);
       if (get("seconds").value) form.append("seconds", get("seconds").value);
-      const response = await fetch("/synthesize", {method: "POST", body: form, signal: controller.signal});
+      const submit = () => fetch("/synthesize", {method: "POST", body: form, signal: controller.signal});
+      let response;
+      if (referenceId) {
+        form.append("reference_id", referenceId);
+        response = await submit();
+        if (response.status === 410) {
+          referenceId = undefined;
+          await prepareReference(false);
+          if (referenceId) {
+            form.set("reference_id", referenceId);
+            response = await submit();
+          }
+        }
+      }
+      if (!response || response.status === 410) {
+        const audio = await referenceFile();
+        form.delete("reference_id");
+        form.append("reference_audio", audio, audio.name || "reference.wav");
+        response = await submit();
+      }
       if (!response.ok) {
         const {detail} = await response.json();
         throw new Error(typeof detail === "string" ? detail : "Check the synthesis inputs.");

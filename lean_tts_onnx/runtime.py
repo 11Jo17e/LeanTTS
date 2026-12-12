@@ -1,6 +1,7 @@
 """Stream TTS with explicit ONNX K/V and convolution cache state."""
 import math
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import onnxruntime as ort
@@ -19,6 +20,11 @@ class _Graph:
 
     def run(self, **feed):
         return self.session.run(None, {name: feed[name] for name in self.inputs})
+
+
+class PreparedReference(NamedTuple):
+    latent: np.ndarray
+    seconds: float
 
 
 def _chunk_ids(prefix, end, branches, first, later):
@@ -67,10 +73,13 @@ class LeanTTS:
         """Yield newly decoded mono float32 PCM at 24 kHz."""
         if not text.strip() or not reference_text.strip():
             raise ValueError("Reference and target transcripts must be nonempty")
+        reference = self.prepare_reference(reference_audio)
+        yield from self.stream_prepared(reference, reference_text, text, seconds=seconds, seed=seed, noise=noise)
+
+    def prepare_reference(self, reference_audio):
+        """Encode a reference recording once for reuse across target texts."""
         c = self.config
         hop = c["hop_length"]
-        fps = self.sample_rate / hop
-        branches, steps = c["branches"], c["steps"]
         pcm, rate = sf.read(reference_audio, dtype="float32", always_2d=True)
         if not pcm.size or not np.isfinite(pcm).all():
             raise ValueError("Reference audio must contain finite samples")
@@ -80,9 +89,26 @@ class LeanTTS:
             factor = math.gcd(rate, self.sample_rate)
             pcm = resample_poly(pcm, self.sample_rate // factor, rate // factor)
         prefix_frames = (len(pcm) + hop - 1) // hop
+        if not 0 < prefix_frames < c["max_context_frames"]:
+            raise ValueError("The reference recording leaves no room for generated audio")
+        aligned = np.pad(pcm, (0, -len(pcm) % c["codec_alignment"]))
+        ref = self.graph["redae_encoder"].run(wave=aligned[None])[0][:, :prefix_frames]
+        return PreparedReference(ref, reference_seconds)
+
+    def stream_prepared(self, reference, reference_text, text, *, seconds=None, seed=1234, noise=None,
+                        chinese_punctuation=False):
+        """Stream synthesis using a reference encoded by this model."""
+        if not text.strip() or not reference_text.strip():
+            raise ValueError("Reference and target transcripts must be nonempty")
+        c = self.config
+        hop = c["hop_length"]
+        fps = self.sample_rate / hop
+        branches, steps = c["branches"], c["steps"]
+        ref = reference.latent
+        prefix_frames = ref.shape[1]
         if seconds is None:
             available = (c["max_context_frames"] - prefix_frames) / fps
-            seconds = min(available, _estimate_seconds(reference_seconds, reference_text, text))
+            seconds = min(available, _estimate_seconds(reference.seconds, reference_text, text))
         if not math.isfinite(seconds) or seconds <= 0 or seconds > c["max_context_frames"] / fps:
             raise ValueError("Invalid target duration")
         samples = round(seconds * self.sample_rate)
@@ -98,9 +124,7 @@ class LeanTTS:
             if noise.shape != shape or not np.isfinite(noise).all():
                 raise ValueError(f"Noise must contain finite float32 values with shape {shape}")
 
-        aligned = np.pad(pcm, (0, -len(pcm) % c["codec_alignment"]))
-        ref = self.graph["redae_encoder"].run(wave=aligned[None])[0][:, :prefix_frames]
-        tokens = self.tokenizer.encode(reference_text, text)
+        tokens = self.tokenizer.encode(reference_text, text, chinese_punctuation=chinese_punctuation)
         token_count = tokens.shape[1]
         lengths = np.array([token_count], dtype=np.int64)
         text_feat = self.graph["text_encoder"].run(

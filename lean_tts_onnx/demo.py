@@ -2,13 +2,17 @@
 import argparse
 import asyncio
 from base64 import b64encode
+from collections import OrderedDict
+from hashlib import sha256
 from io import BytesIO
 import json
 import logging
 from pathlib import Path
-from time import perf_counter
+from secrets import token_urlsafe
+from time import monotonic, perf_counter
 
 from .runtime import LeanTTS
+from .tokenizer import normalize_chinese_punctuation
 
 MAX_UPLOAD_BYTES = 32 * 1024 * 1024
 
@@ -23,6 +27,19 @@ def create_demo(model, transcribe=None):
     html = Path(__file__).with_name("demo.html").read_text(encoding="utf-8")
     html = html.replace('data-whisper="false"', f'data-whisper="{str(transcribe is not None).lower()}"')
     inference_lock = asyncio.Lock()
+    references = OrderedDict()
+
+    def cached_reference(key, fingerprint=None):
+        if key not in references:
+            return None
+        created, stored_fingerprint, reference = references[key]
+        if monotonic() - created > 1800:
+            del references[key]
+            return None
+        if fingerprint is not None and fingerprint != stored_fingerprint:
+            return None
+        references.move_to_end(key)
+        return reference
 
     @app.get("/", response_class=HTMLResponse)
     async def index():
@@ -39,35 +56,73 @@ def create_demo(model, transcribe=None):
             raise HTTPException(413, "Choose a reference recording smaller than 32 MiB.")
         return audio
 
+    @app.post("/reference")
+    async def prepare_reference(
+        reference_audio: UploadFile = File(...),
+        auto_transcribe: bool = Form(False),
+        reference_id: str | None = Form(None),
+    ):
+        audio = await read_reference(reference_audio)
+        fingerprint = sha256(audio).digest()
+        try:
+            async with inference_lock:
+                reference = cached_reference(reference_id, fingerprint)
+                if reference is None:
+                    reference = await run_in_threadpool(model.prepare_reference, BytesIO(audio))
+                    reference_id = token_urlsafe(24)
+                    references[reference_id] = (monotonic(), fingerprint, reference)
+                    if len(references) > 16:
+                        references.popitem(last=False)
+                result = {"reference_id": reference_id}
+                if auto_transcribe and transcribe is not None:
+                    try:
+                        text = await run_in_threadpool(transcribe, audio)
+                        if text.strip():
+                            result["text"] = normalize_chinese_punctuation(text)
+                        else:
+                            result["warning"] = "No speech was recognized. Enter the transcript manually."
+                    except Exception:
+                        logging.getLogger(__name__).exception("Reference transcription failed")
+                        result["warning"] = "Whisper could not transcribe this recording. Enter the transcript manually."
+        except (ValueError, OSError, RuntimeError) as error:
+            raise HTTPException(422, str(error)) from error
+        return result
+
     @app.post("/transcribe")
     async def transcribe_reference(reference_audio: UploadFile = File(...)):
         if transcribe is None:
             raise HTTPException(404, "Whisper is unavailable. Enter the transcript manually.")
-        audio = await read_reference(reference_audio)
-        try:
-            async with inference_lock:
-                text = await run_in_threadpool(transcribe, audio)
-        except ValueError as error:
-            raise HTTPException(422, str(error)) from error
-        if not text:
-            raise HTTPException(422, "No speech was recognized. Enter the transcript manually.")
-        return {"text": text}
+        result = await prepare_reference(reference_audio, True, None)
+        if "text" not in result:
+            raise HTTPException(422, result["warning"])
+        return result
 
     @app.post("/synthesize")
     async def synthesize(
-        reference_audio: UploadFile = File(...),
         reference_text: str = Form(...),
         target_text: str = Form(...),
         seconds: float | None = Form(None),
+        reference_id: str | None = Form(None),
+        reference_audio: UploadFile | None = File(None),
     ):
         if not reference_text.strip() or not target_text.strip():
             raise HTTPException(422, "Enter both the reference transcript and the text to synthesize.")
-        audio = await read_reference(reference_audio)
+        audio = await read_reference(reference_audio) if reference_audio is not None else None
+        reference = cached_reference(reference_id, sha256(audio).digest() if audio is not None else None)
+        if reference is None and audio is None:
+            raise HTTPException(410, "Reference audio needs to be prepared again.")
 
         async def stream():
             async with inference_lock:
-                chunks = model.stream(BytesIO(audio), reference_text, target_text, seconds=seconds)
+                chunks = None
                 try:
+                    prepared = reference
+                    if prepared is None:
+                        prepared = await run_in_threadpool(model.prepare_reference, BytesIO(audio))
+                    chunks = model.stream_prepared(
+                        prepared, normalize_chinese_punctuation(reference_text),
+                        normalize_chinese_punctuation(target_text), seconds=seconds, chinese_punctuation=True,
+                    )
                     while (pcm := await run_in_threadpool(next, chunks, None)) is not None:
                         if not np.isfinite(pcm).all():
                             raise RuntimeError("The model returned invalid audio.")
@@ -80,7 +135,8 @@ def create_demo(model, transcribe=None):
                     logging.getLogger(__name__).exception("LeanTTS demo synthesis failed")
                     yield '{"error":"Synthesis failed. Check that the reference is a supported audio file."}\n'
                 finally:
-                    chunks.close()
+                    if chunks is not None:
+                        chunks.close()
 
         return StreamingResponse(
             stream(),

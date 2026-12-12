@@ -33,6 +33,8 @@ Open the local address printed in the terminal. Upload or record a voice sample,
 
 To auto-fill the reference transcript, install `".[demo,asr]"` and launch with `--whisper-model ./models/whisper-base`. The directory should contain a local Transformers Whisper model. The transcript stays editable, and you can switch to manual input.
 
+The demo encodes the reference when you select it and reuses that encoding for subsequent requests. For Chinese synthesis, it normalizes punctuation and reads questions and exclamations with a sentence-ending full stop. Decimal points are preserved.
+
 ## How it works
 
 LeanTTS uses the reference recording to guide the voice and generates 24 kHz mono audio one segment at a time.
