@@ -1,15 +1,57 @@
 # LeanTTS
 
-LeanTTS is a lightweight text-to-speech model for Mandarin Chinese and English. Give it a short voice recording and its transcript to read new text in a similar voice. It streams audio on a CPU, so playback can begin while the rest of the speech is still being generated.
+![LeanTTS cover, showing a paper waveform split into streaming chunks](assets/leantts-cover.webp)
 
-[简体中文](README_zh.md) · [Quickstart](#quickstart) · [Browser demo](#browser-demo) · [Documentation](#documentation)
+LeanTTS is a lightweight streaming text-to-speech model for English and Mandarin Chinese. Give it a short recording and its transcript, and it reads new text in a similar voice. Its 58M-parameter flow generator streams 24 kHz audio on a CPU.
+
+[简体中文](README_zh.md) · [ONNX weights on Hugging Face](https://huggingface.co/mrjoker17/LeanTTS/tree/main) · [CPU benchmark](#cpu-streaming-performance) · [Quickstart](#quickstart) · [Browser demo](#browser-demo)
+
+## CPU streaming performance
+
+With the voice reference already prepared, **LeanTTS 4-Step reaches 178.9 ms median time to first audio and 0.1995 RTF in ONNX Runtime**. The benchmark also measures the cost of preparing the reference within the same request.
+
+| ONNX model | Reference registration | RTF ↓ | TTFA P50 ↓ | TTFA P95 ↓ |
+| --- | --- | ---: | ---: | ---: |
+| LeanTTS 8-Step | Excluded | 0.5878 | 441.7 ms | 520.1 ms |
+| LeanTTS 8-Step | Included | 0.6573 | 787.0 ms | 1,032.6 ms |
+| LeanTTS 4-Step (DMD) | Excluded | **0.1995** | **178.9 ms** | **217.9 ms** |
+| LeanTTS 4-Step (DMD) | Included | 0.2687 | 532.7 ms | 726.7 ms |
+
+ONNX Runtime was measured on 109 requests, with four CPU threads and five warm-up requests. RTF divides total measured wall time by emitted audio duration. TTFA ends when the first server-side PCM block is ready. With registration excluded, timing starts after reference audio loading, resampling, and reusable voice feature extraction. Both presets use a first chunk of 8 latent frames, which represents up to 320 ms of speech, followed by chunks of up to 32 frames.
+
+<details>
+<summary>PyTorch paper benchmark and baselines</summary>
+
+The paper uses the same 109 English and Mandarin requests on four physical Intel Xeon Gold 6326 cores, one request at a time, with five warm-up requests. Reference registration is excluded. LeanTTS runs in PyTorch FP32 and the baselines use their official CPU configurations.
+
+| System | RTF ↓ | TTFA P50 ↓ | TTFA P95 ↓ |
+| --- | ---: | ---: | ---: |
+| LeanTTS 8-Step | 0.669 | 467 ms | 525 ms |
+| LeanTTS 4-Step (DMD) | 0.274 | 199 ms | 216 ms |
+| M5-TTS | 1.066 | 548 ms | 587 ms |
+| MOSS-TTS-Nano | 1.516 | 234 ms | 277 ms |
+| Hojo-TTS-Light | 0.715 | — | — |
+| Audio8-TTS Preview | 6.339 | 4,700 ms | 5,797 ms |
+
+</details>
+
+## Speech quality
+
+Results from the full English and Mandarin sets of Seed-TTS Eval in the paper. WER and CER are transcription error rates. SIM measures speaker similarity to the reference.
+
+| Streaming model | Seed-EN WER ↓ | Seed-EN SIM ↑ | Seed-ZH CER ↓ | Seed-ZH SIM ↑ |
+| --- | ---: | ---: | ---: | ---: |
+| LeanTTS 8-Step | 2.86% | 0.607 | 2.74% | 0.702 |
+| LeanTTS 4-Step (DMD) | 3.64% | 0.591 | 3.48% | 0.690 |
 
 ## Models
 
 | Model | When to use it |
 | --- | --- |
 | **LeanTTS 8-Step** | The standard model and a good starting point. |
-| **LeanTTS 4-Step** | A distilled model for applications that need faster generation. |
+| **LeanTTS 4-Step (DMD)** | A distilled model for applications that need faster generation. |
+
+The two [ONNX bundles](https://huggingface.co/mrjoker17/LeanTTS/tree/main) are available to users with access to the private Hugging Face repository. Download a complete preset folder, including its manifest, vocabulary, and codec graphs.
 
 ## Quickstart
 
