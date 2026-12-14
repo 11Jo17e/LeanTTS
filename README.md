@@ -4,7 +4,7 @@
 
 LeanTTS is a lightweight streaming text-to-speech model for English and Mandarin Chinese. Give it a short recording and its transcript, and it reads new text in a similar voice. Its 58M-parameter flow generator streams 24 kHz audio on a CPU.
 
-[简体中文](README_zh.md) · [ONNX weights on Hugging Face](https://huggingface.co/mrjoker17/LeanTTS/tree/main) · [CPU benchmark](#cpu-streaming-performance) · [Quickstart](#quickstart) · [Browser demo](#browser-demo)
+[简体中文](README_zh.md) · [Audio showcase](https://11jo17e.github.io/LeanTTS-demo-page/) · [Hugging Face model card](https://huggingface.co/mrjoker17/LeanTTS) · [CPU benchmark](#cpu-streaming-performance) · [Quickstart](#quickstart) · [Local browser demo](#browser-demo)
 
 ## CPU streaming performance
 
@@ -46,12 +46,12 @@ Results from the full English and Mandarin sets of Seed-TTS Eval in the paper. W
 
 ## Models
 
-| Model | When to use it |
-| --- | --- |
-| **LeanTTS 8-Step** | The standard model and a good starting point. |
-| **LeanTTS 4-Step (DMD)** | A distilled model for applications that need faster generation. |
+| Model | When to use it | ONNX download |
+| --- | --- | --- |
+| **LeanTTS 8-Step** | The standard model and a good starting point. | [leantts-base](https://huggingface.co/mrjoker17/LeanTTS/tree/main/leantts-base) |
+| **LeanTTS 4-Step (DMD)** | A distilled model for applications that need faster generation. | [leantts-dmd4](https://huggingface.co/mrjoker17/LeanTTS/tree/main/leantts-dmd4) |
 
-The two [ONNX bundles](https://huggingface.co/mrjoker17/LeanTTS/tree/main) are available to users with access to the private Hugging Face repository. Download a complete preset folder, including its manifest, vocabulary, and codec graphs.
+Download the complete folder for your chosen preset, including its manifest, vocabulary, and codec graphs.
 
 ## Quickstart
 
